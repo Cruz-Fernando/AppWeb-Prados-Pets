@@ -26,7 +26,7 @@
       <tr>
         <td>
           <div style="display:flex;align-items:center;gap:10px;">
-            <span class="cl-avatar cl-avatar--sm">{{ m.nombre|slice:":1"|upper }}</span>
+            <img src="{{ m.avatar_url }}" alt="" class="pet-avatar-img" width="38" height="38">
             <div>
               <strong>{{ m.nombre }}</strong>
               {% if m.id_mascota in internados %}<span class="cl-badge cl-badge--live">Internado</span>{% endif %}

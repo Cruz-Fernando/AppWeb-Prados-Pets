@@ -66,7 +66,7 @@
         <tr>
           <td data-label="Nombre">
             <div class="bq-pet-cell">
-              <span class="bq-name"><span class="bq-avatar bq-avatar--pet">{{ m.nombre|slice:":1"|upper }}</span>{{ m.nombre }}</span>
+              <span class="bq-name"><img src="{{ m.avatar_url }}" alt="" class="pet-avatar-img" width="38" height="38">{{ m.nombre }}</span>
               {% if m.recordatorios_activos %}
               <div class="bq-rec-list">
                 {% for rec in m.recordatorios_activos %}

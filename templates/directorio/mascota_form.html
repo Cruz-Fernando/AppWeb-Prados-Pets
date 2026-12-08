@@ -27,8 +27,13 @@
     <main class="app-content app-content--narrow">
 
     {% if mascota %}
-    <h1>Editar Mascota</h1>
-    <p class="app-content__subtitle">Actualiza los datos de {{ mascota.nombre }}. El código de la mascota no cambia.</p>
+    <div class="pet-form-head">
+      <img src="{{ mascota.avatar_url }}" alt="{{ mascota.nombre }}" class="pet-avatar-img pet-avatar-img--lg" width="60" height="60">
+      <div>
+        <h1>Editar Mascota</h1>
+        <p class="app-content__subtitle">Actualiza los datos de {{ mascota.nombre }}. El código de la mascota no cambia.</p>
+      </div>
+    </div>
     {% else %}
     <h1>Registrar Nueva Mascota</h1>
     <p class="app-content__subtitle">Completa los datos. El código de mascota se genera automáticamente.</p>

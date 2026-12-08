@@ -4,6 +4,7 @@ from django.conf import settings
 from django.db import models
 from django.core.validators import MinValueValidator
 
+from apps.directorio.avatares_mascotas import avatar_data_uri
 from apps.directorio.models import Mascota
 from apps.usuarios.permissions import filtro_groomers
 
@@ -107,3 +108,49 @@ class CitaPeluqueria(models.Model):
         if update_fields is not None and 'precio' in update_fields:
             kwargs['update_fields'] = set(update_fields) | {'comision_groomer'}
         super().save(*args, **kwargs)
+
+
+class GuiaPrecioPeluqueria(models.Model):
+    """Guía visual de precios y razas de referencia para peluquería."""
+
+    CATEGORIA_CHOICES = [
+        ('PEQUENO', 'Perros pequeños (1 – 10 kg)'),
+        ('MEDIANO', 'Perros medianos (11 – 25 kg)'),
+        ('GRANDE', 'Perros grandes (Más de 25 kg)'),
+        ('GATO', 'Gatos'),
+    ]
+
+    categoria = models.CharField(max_length=12, choices=CATEGORIA_CHOICES, default='PEQUENO')
+    raza = models.CharField(max_length=120, verbose_name='Raza o grupo')
+    avatar = models.CharField(max_length=20, blank=True, default='perro_01')
+    precio_bano = models.PositiveIntegerField(default=0, verbose_name='Solamente Baño (COP)')
+    precio_despuntado = models.PositiveIntegerField(default=0, verbose_name='Corte Despuntado (COP)')
+    precio_completo = models.PositiveIntegerField(default=0, verbose_name='Corte Total (COP)')
+    duracion_min = models.PositiveSmallIntegerField(default=60, verbose_name='Duración aproximada (min)')
+    notas_pelaje = models.CharField(max_length=200, blank=True, verbose_name='Notas de pelaje')
+    orden = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ['orden', 'pk']
+        verbose_name = 'Guía de precio de peluquería'
+        verbose_name_plural = 'Guía de precios de peluquería'
+
+    def __str__(self):
+        return f'{self.raza} ({self.get_categoria_display()})'
+
+    @property
+    def avatar_url(self):
+        especie = 'gato' if self.categoria == 'GATO' else 'perro'
+        return avatar_data_uri(self.avatar, especie)
+
+    @property
+    def comision_bano(self):
+        return int(Decimal(self.precio_bano or 0) * COMISION_GROOMER_PORCENTAJE)
+
+    @property
+    def comision_despuntado(self):
+        return int(Decimal(self.precio_despuntado or 0) * COMISION_GROOMER_PORCENTAJE)
+
+    @property
+    def comision_completo(self):
+        return int(Decimal(self.precio_completo or 0) * COMISION_GROOMER_PORCENTAJE)

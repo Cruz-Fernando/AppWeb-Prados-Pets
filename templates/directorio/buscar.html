@@ -490,7 +490,7 @@
         var etiquetaQuitar = 'Quitar recordatorios' + (recs.length ? ' (' + recs.length + ')' : '');
 
         html += '<tr>'
-          + '<td data-label="Nombre"><div class="bq-pet-cell"><span class="bq-name"><span class="bq-avatar bq-avatar--pet">' + inicial(m.nombre) + '</span>' + resaltar(m.nombre, q) + '</span>' + chips + '</div></td>'
+          + '<td data-label="Nombre"><div class="bq-pet-cell"><span class="bq-name"><img src="' + escapeHtml(m.avatar_url) + '" alt="" class="pet-avatar-img" width="38" height="38">' + resaltar(m.nombre, q) + '</span>' + chips + '</div></td>'
           + '<td data-label="Especie"><span class="bq-tag">' + escapeHtml(m.especie) + '</span></td>'
           + '<td data-label="Dueño">' + resaltar(m.dueno_nombre, q) + '</td>'
           + '<td data-label="Teléfono">' + (m.dueno_telefono ? resaltar(m.dueno_telefono, q) : '<span class="bq-sub">—</span>') + '</td>'

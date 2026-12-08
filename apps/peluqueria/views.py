@@ -16,16 +16,17 @@ from django.utils.text import slugify
 from django.views.decorators.http import require_POST
 
 from apps.agendamiento.recomendaciones import RECOMENDACIONES_PELUQUERIA
+from apps.directorio.avatares_mascotas import AVATARES_GATO, AVATARES_PERRO, avatar_data_uri
 from apps.directorio.models import Mascota
 from apps.inventario.services import StockInsuficiente, avisos_stock_bajo
-from apps.usuarios.permissions import filtro_groomers, modulo_requerido
+from apps.usuarios.permissions import filtro_groomers, modulo_requerido, rol_requerido
 from config.marca import contexto_marca
 from config.pdf import render_pdf
 
 from . import confirmacion
 from .cancelacion import CancelacionNoPermitida, cancelar_cita_peluqueria, puede_cancelar
 from .insumos import descontar_insumos_cita, vista_previa
-from .models import CitaPeluqueria
+from .models import CitaPeluqueria, GuiaPrecioPeluqueria
 
 Usuario = get_user_model()
 
@@ -436,3 +437,106 @@ def confirmacion_cliente(request, token):
     respuesta['Cache-Control'] = 'private, no-store'
     respuesta['X-Robots-Tag'] = 'noindex, nofollow'
     return respuesta
+
+
+# ===========================================================================
+# Guía visual de precios y razas de peluquería
+# ===========================================================================
+
+RECARGOS_PELAJE_GUIA = (
+    ('Pelaje normal / corto', 'Sin recargo', 'Manto desenredado y en buen estado.'),
+    ('Nudos leves', '+$5.000 a $10.000', 'Requiere cepillado y acondicionador extra.'),
+    ('Muy enredado / motas', '+$15.000 a $25.000', 'Desenredo prolongado o rapado sanitario.'),
+    ('Doble capa / deslanado', '+$15.000 a $30.000', 'Husky, Samoyedo, Golden, Pastor Alemán, Pomerania.'),
+    ('Baño medicado / antipulgas', '+$10.000 a $15.000', 'Con champú dermatológico o antiparasitario.'),
+)
+
+
+@login_required
+@modulo_requerido('guia_peluqueria')
+def guia_precios(request):
+    """Guía visual de referencia de razas, tamaños, tiempos y tarifas de peluquería."""
+    todos = list(GuiaPrecioPeluqueria.objects.all())
+    por_categoria = {clave: [] for clave, _ in GuiaPrecioPeluqueria.CATEGORIA_CHOICES}
+    for item in todos:
+        por_categoria.setdefault(item.categoria, []).append(item)
+
+    secciones = [
+        {'clave': clave, 'titulo': titulo, 'items': por_categoria.get(clave, [])}
+        for clave, titulo in GuiaPrecioPeluqueria.CATEGORIA_CHOICES
+    ]
+    avatares_disponibles = [
+        {'clave': a.clave, 'nombre': f'{a.nombre} (Perro)', 'url': avatar_data_uri(a.clave, 'perro')}
+        for a in AVATARES_PERRO
+    ] + [
+        {'clave': a.clave, 'nombre': f'{a.nombre} (Gato)', 'url': avatar_data_uri(a.clave, 'gato')}
+        for a in AVATARES_GATO
+    ]
+    return render(request, 'peluqueria/guia_precios.html', {
+        'secciones': secciones,
+        'total_tarifas': len(todos),
+        'categorias': GuiaPrecioPeluqueria.CATEGORIA_CHOICES,
+        'recargos_pelaje': RECARGOS_PELAJE_GUIA,
+        'avatares_disponibles': avatares_disponibles,
+        'es_admin': request.user.es_administrador,
+    })
+
+
+@login_required
+@rol_requerido('administrador')
+@require_POST
+def guia_precios_guardar(request):
+    item_id = (request.POST.get('item_id') or '').strip()
+    categoria = (request.POST.get('categoria') or 'PEQUENO').strip()
+    if categoria not in dict(GuiaPrecioPeluqueria.CATEGORIA_CHOICES):
+        messages.error(request, 'Categoría de tamaño no válida.')
+        return redirect('peluqueria:guia_precios')
+
+    raza = (request.POST.get('raza') or '').strip()
+    if not raza:
+        messages.error(request, 'Escribe el nombre de la raza o grupo.')
+        return redirect('peluqueria:guia_precios')
+
+    def _entero(campo, defecto=0):
+        texto = re.sub(r'[^\d]', '', (request.POST.get(campo) or '').strip())
+        if not texto:
+            return defecto
+        return min(int(texto), PRECIO_MAXIMO)
+
+    avatar = (request.POST.get('avatar') or ('gato_01' if categoria == 'GATO' else 'perro_01')).strip()[:20]
+    notas = (request.POST.get('notas_pelaje') or '').strip()[:200]
+    duracion = max(15, min(_entero('duracion_min', 60), 300))
+
+    datos = {
+        'categoria': categoria,
+        'raza': raza[:120],
+        'avatar': avatar,
+        'precio_bano': _entero('precio_bano', 0),
+        'precio_despuntado': _entero('precio_despuntado', 0),
+        'precio_completo': _entero('precio_completo', 0),
+        'duracion_min': duracion,
+        'notas_pelaje': notas,
+    }
+
+    if item_id.isdigit():
+        item = get_object_or_404(GuiaPrecioPeluqueria, pk=int(item_id))
+        for k, v in datos.items():
+            setattr(item, k, v)
+        item.save()
+        messages.success(request, f'Tarifa de «{item.raza}» actualizada en la guía.')
+    else:
+        item = GuiaPrecioPeluqueria.objects.create(**datos)
+        messages.success(request, f'«{item.raza}» añadida a la guía visual de precios.')
+
+    return redirect('peluqueria:guia_precios')
+
+
+@login_required
+@rol_requerido('administrador')
+@require_POST
+def guia_precios_eliminar(request, pk):
+    item = get_object_or_404(GuiaPrecioPeluqueria, pk=pk)
+    nombre = item.raza
+    item.delete()
+    messages.success(request, f'«{nombre}» eliminada de la guía de precios.')
+    return redirect('peluqueria:guia_precios')

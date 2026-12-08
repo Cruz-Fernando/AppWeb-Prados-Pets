@@ -62,6 +62,12 @@ MODULOS = (
         "Gestión clínica y agenda",
         "Agendar y cancelar citas de peluquería, comprobantes y confirmación por WhatsApp.",
     ),
+    Modulo(
+        "guia_peluqueria",
+        "Guía de precios y razas",
+        "Gestión clínica y agenda",
+        "Guía visual de referencia de tarifas de baño, corte y razas de peluquería.",
+    ),
     # Administración y finanzas
     Modulo(
         "inventario",
@@ -127,6 +133,7 @@ MODULOS_POR_DEFECTO = {
         "hospitalizacion",
         "recordatorios",
         "peluqueria",
+        "guia_peluqueria",
         "inventario",
         "facturacion",
         "ganancias_peluqueria",
@@ -139,6 +146,7 @@ MODULOS_POR_DEFECTO = {
         "hospitalizacion",
         "recordatorios",
         "peluqueria",
+        "guia_peluqueria",
         "inventario",
         "facturacion",
         "ganancias_peluqueria",
@@ -147,6 +155,7 @@ MODULOS_POR_DEFECTO = {
         "calendario",
         "recordatorios",
         "peluqueria",
+        "guia_peluqueria",
         "ganancias_peluqueria",
     ],
     "domiciliario": [],

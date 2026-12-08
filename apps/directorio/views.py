@@ -320,6 +320,7 @@ def buscar_directorio(request):
                     'id': m.id_mascota,
                     'nombre': m.nombre,
                     'especie': m.get_especie_display(),
+                    'avatar_url': m.avatar_url,
                     'dueno_nombre': m.id_dueno.nombre_completo,
                     'dueno_telefono': m.id_dueno.telefono,
                     'url_edicion': reverse('editar_mascota', args=[m.id_mascota]),

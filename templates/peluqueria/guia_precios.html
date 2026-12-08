@@ -1,0 +1,295 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Guía de precios y razas · Peluquería · Prados Pets{% endblock %}
+{% block body %}
+<div class="app-shell">
+  {% include "usuarios/_sidebar.html" %}
+
+  <div class="app-main">
+    <header class="app-topbar">
+      <button type="button" class="app-topbar__toggle" id="sidebar-toggle-btn" aria-label="Abrir menú">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="3" y1="12" x2="21" y2="12"></line>
+          <line x1="3" y1="6" x2="21" y2="6"></line>
+          <line x1="3" y1="18" x2="21" y2="18"></line>
+        </svg>
+      </button>
+      <div class="app-topbar__breadcrumb">
+        <a href="{% url 'usuarios:dashboard' %}">Panel</a>
+        <span class="app-topbar__sep">›</span>
+        <a href="{% url 'peluqueria:agendar' %}">Peluquería</a>
+        <span class="app-topbar__sep">›</span>
+        <span class="app-topbar__current">Guía de precios y razas</span>
+      </div>
+    </header>
+
+    <main class="app-content app-content--wide gp">
+      <div class="gp-head">
+        <div>
+          <h1>Guía visual de precios y razas</h1>
+          <p class="app-content__subtitle">
+            Referencia rápida de tarifas sugeridas por tamaño, raza y servicio de peluquería (incluye cálculo orientativo del 40 % de comisión del groomer).
+          </p>
+        </div>
+        <div class="gp-head__actions">
+          {% if user.puede.peluqueria %}
+          <a href="{% url 'peluqueria:agendar' %}" class="btn btn--ghost">Ir a agendar peluquería</a>
+          {% endif %}
+          {% if es_admin %}
+          <button type="button" class="btn btn--primary" id="btn-nueva-tarifa">+ Añadir raza / tarifa</button>
+          {% endif %}
+        </div>
+      </div>
+
+      {% if messages %}
+      <ul class="app-messages">
+        {% for message in messages %}
+          <li class="app-messages__item app-messages__item--{{ message.tags }}">{{ message }}</li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+
+      <!-- Filtro rápido -->
+      <div class="gp-toolbar">
+        <div class="gp-tabs" role="group" aria-label="Filtrar por tamaño">
+          <button type="button" class="gp-tab is-activa" data-cat="TODAS">Todas ({{ total_tarifas }})</button>
+          {% for sec in secciones %}
+          <button type="button" class="gp-tab" data-cat="{{ sec.clave }}">{{ sec.titulo }} ({{ sec.items|length }})</button>
+          {% endfor %}
+        </div>
+        <input type="search" id="gp-buscar" class="gp-buscar" placeholder="Buscar raza o nota…" autocomplete="off">
+      </div>
+
+      <!-- Tarjetas por categoría -->
+      {% for sec in secciones %}
+      <section class="gp-sec" data-sec="{{ sec.clave }}">
+        <h2 class="gp-sec__titulo">{{ sec.titulo }}</h2>
+        {% if sec.items %}
+        <div class="gp-grid">
+          {% for item in sec.items %}
+          <article class="gp-card" data-gp-card data-cat="{{ item.categoria }}" data-texto="{{ item.raza|lower }} {{ item.notas_pelaje|lower }}">
+            <div class="gp-card__top">
+              <img src="{{ item.avatar_url }}" alt="{{ item.raza }}" class="pet-avatar-img pet-avatar-img--lg" width="56" height="56">
+              <div class="gp-card__info">
+                <h3>{{ item.raza }}</h3>
+                <span class="gp-card__duracion">⏱ {{ item.duracion_min }} min aprox.</span>
+              </div>
+              {% if es_admin %}
+              <div class="gp-card__admin">
+                <button type="button" class="gp-mini-btn"
+                        data-editar-tarifa
+                        data-id="{{ item.pk }}"
+                        data-categoria="{{ item.categoria }}"
+                        data-raza="{{ item.raza }}"
+                        data-avatar="{{ item.avatar }}"
+                        data-bano="{{ item.precio_bano }}"
+                        data-despuntado="{{ item.precio_despuntado }}"
+                        data-completo="{{ item.precio_completo }}"
+                        data-duracion="{{ item.duracion_min }}"
+                        data-notas="{{ item.notas_pelaje }}">
+                  Editar
+                </button>
+                <form method="post" action="{% url 'peluqueria:guia_precios_eliminar' item.pk %}" onsubmit="return confirm('¿Eliminar «{{ item.raza|escapejs }}» de la guía?');">
+                  {% csrf_token %}
+                  <button type="submit" class="gp-mini-btn gp-mini-btn--del">Quitar</button>
+                </form>
+              </div>
+              {% endif %}
+            </div>
+
+            <div class="gp-precios">
+              <div class="gp-precio">
+                <span>Solamente baño</span>
+                <strong>${{ item.precio_bano|floatformat:"0g" }}</strong>
+                <small>40 %: ${{ item.comision_bano|floatformat:"0g" }}</small>
+              </div>
+              <div class="gp-precio">
+                <span>Corte despuntado</span>
+                <strong>${{ item.precio_despuntado|floatformat:"0g" }}</strong>
+                <small>40 %: ${{ item.comision_despuntado|floatformat:"0g" }}</small>
+              </div>
+              <div class="gp-precio gp-precio--destacado">
+                <span>Corte total</span>
+                <strong>${{ item.precio_completo|floatformat:"0g" }}</strong>
+                <small>40 %: ${{ item.comision_completo|floatformat:"0g" }}</small>
+              </div>
+            </div>
+
+            {% if item.notas_pelaje %}
+            <p class="gp-card__nota">{{ item.notas_pelaje }}</p>
+            {% endif %}
+          </article>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="gp-vacio">Todavía no hay razas en esta categoría.</p>
+        {% endif %}
+      </section>
+      {% endfor %}
+
+      <!-- Referencia de recargos por condición del pelaje -->
+      <section class="gp-recargos">
+        <h2>Referencia de recargos según condición del pelaje</h2>
+        <div class="gp-recargos__grid">
+          {% for titulo, monto, desc in recargos_pelaje %}
+          <div class="gp-recargo">
+            <div class="gp-recargo__top">
+              <strong>{{ titulo }}</strong>
+              <span class="gp-recargo__monto">{{ monto }}</span>
+            </div>
+            <p>{{ desc }}</p>
+          </div>
+          {% endfor %}
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+{% if es_admin %}
+<div class="gp-modal" id="modal-tarifa" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-tarifa" hidden>
+  <div class="gp-modal__backdrop" data-cerrar-gp></div>
+  <div class="gp-modal__panel">
+    <div class="gp-modal__head">
+      <h2 id="titulo-modal-tarifa">Añadir raza / tarifa</h2>
+      <button type="button" class="gp-modal__close" data-cerrar-gp aria-label="Cerrar">✕</button>
+    </div>
+    <form method="post" action="{% url 'peluqueria:guia_precios_guardar' %}" class="gp-modal__body" id="form-tarifa">
+      {% csrf_token %}
+      <input type="hidden" name="item_id" id="gp-item-id">
+
+      <div class="gp-form-grid">
+        <div class="gp-field">
+          <label for="gp-categoria">Categoría / tamaño</label>
+          <select name="categoria" id="gp-categoria" class="app-input">
+            {% for val, texto in categorias %}
+            <option value="{{ val }}">{{ texto }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="gp-field">
+          <label for="gp-duracion">Duración aprox. (min)</label>
+          <input type="number" name="duracion_min" id="gp-duracion" class="app-input" value="60" min="15" max="300" step="15" required>
+        </div>
+
+        <div class="gp-field gp-field--full">
+          <label for="gp-raza">Raza o grupo de razas</label>
+          <input type="text" name="raza" id="gp-raza" class="app-input" required placeholder="Ej. Poodle Mini / Bichón Frisé">
+        </div>
+
+        <div class="gp-field">
+          <label for="gp-bano">Solamente Baño (COP)</label>
+          <input type="number" name="precio_bano" id="gp-bano" class="app-input" value="30000" min="0" step="1000" required>
+        </div>
+
+        <div class="gp-field">
+          <label for="gp-despuntado">Corte Despuntado (COP)</label>
+          <input type="number" name="precio_despuntado" id="gp-despuntado" class="app-input" value="40000" min="0" step="1000" required>
+        </div>
+
+        <div class="gp-field gp-field--full">
+          <label for="gp-completo">Corte Total (COP)</label>
+          <input type="number" name="precio_completo" id="gp-completo" class="app-input" value="50000" min="0" step="1000" required>
+        </div>
+
+        <div class="gp-field gp-field--full">
+          <label for="gp-avatar">Avatar visual</label>
+          <select name="avatar" id="gp-avatar" class="app-input">
+            {% for av in avatares_disponibles %}
+            <option value="{{ av.clave }}">{{ av.nombre }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="gp-field gp-field--full">
+          <label for="gp-notas">Notas de pelaje o recargos</label>
+          <input type="text" name="notas_pelaje" id="gp-notas" class="app-input" placeholder="Ej. Pelaje rizado; revisar motas detrás de orejas.">
+        </div>
+      </div>
+
+      <div class="gp-modal__foot">
+        <button type="button" class="btn btn--ghost" data-cerrar-gp>Cancelar</button>
+        <button type="submit" class="btn btn--primary">Guardar en la guía</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+
+<script>
+(function () {
+  var tabs = document.querySelectorAll('.gp-tab');
+  var secs = document.querySelectorAll('.gp-sec');
+  var cards = document.querySelectorAll('[data-gp-card]');
+  var buscar = document.getElementById('gp-buscar');
+  var catActiva = 'TODAS';
+
+  function filtrar() {
+    var q = (buscar ? buscar.value : '').trim().toLowerCase();
+    cards.forEach(function (c) {
+      var okCat = catActiva === 'TODAS' || c.dataset.cat === catActiva;
+      var okTxt = !q || (c.dataset.texto || '').includes(q);
+      c.hidden = !(okCat && okTxt);
+    });
+    secs.forEach(function (s) {
+      var okCat = catActiva === 'TODAS' || s.dataset.sec === catActiva;
+      var visibles = s.querySelectorAll('[data-gp-card]:not([hidden])').length;
+      s.hidden = !okCat || (q && visibles === 0);
+    });
+  }
+
+  tabs.forEach(function (t) {
+    t.addEventListener('click', function () {
+      catActiva = t.dataset.cat;
+      tabs.forEach(function (x) { x.classList.toggle('is-activa', x === t); });
+      filtrar();
+    });
+  });
+  if (buscar) buscar.addEventListener('input', filtrar);
+
+  {% if es_admin %}
+  var modal = document.getElementById('modal-tarifa');
+  if (modal) {
+    var titulo = document.getElementById('titulo-modal-tarifa');
+    var btnNueva = document.getElementById('btn-nueva-tarifa');
+    function cerrar() { modal.hidden = true; }
+    modal.querySelectorAll('[data-cerrar-gp]').forEach(function (b) { b.addEventListener('click', cerrar); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !modal.hidden) cerrar(); });
+
+    if (btnNueva) {
+      btnNueva.addEventListener('click', function () {
+        titulo.textContent = 'Añadir raza / tarifa';
+        document.getElementById('gp-item-id').value = '';
+        document.getElementById('gp-categoria').value = 'PEQUENO';
+        document.getElementById('gp-raza').value = '';
+        document.getElementById('gp-avatar').value = 'perro_01';
+        document.getElementById('gp-bano').value = '30000';
+        document.getElementById('gp-despuntado').value = '40000';
+        document.getElementById('gp-completo').value = '50000';
+        document.getElementById('gp-duracion').value = '60';
+        document.getElementById('gp-notas').value = '';
+        modal.hidden = false;
+      });
+    }
+
+    document.querySelectorAll('[data-editar-tarifa]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        titulo.textContent = 'Editar tarifa · ' + btn.dataset.raza;
+        document.getElementById('gp-item-id').value = btn.dataset.id;
+        document.getElementById('gp-categoria').value = btn.dataset.categoria;
+        document.getElementById('gp-raza').value = btn.dataset.raza;
+        document.getElementById('gp-avatar').value = btn.dataset.avatar;
+        document.getElementById('gp-bano').value = btn.dataset.bano;
+        document.getElementById('gp-despuntado').value = btn.dataset.despuntado;
+        document.getElementById('gp-completo').value = btn.dataset.completo;
+        document.getElementById('gp-duracion').value = btn.dataset.duracion;
+        document.getElementById('gp-notas').value = btn.dataset.notas;
+        modal.hidden = false;
+      });
+    });
+  }
+  {% endif %}
+})();
+</script>
+{% endblock %}

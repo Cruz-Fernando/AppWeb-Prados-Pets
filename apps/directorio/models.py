@@ -2,6 +2,13 @@ from django.db import models
 from django.core.validators import MinValueValidator
 from django.utils import timezone
 
+from .avatares_mascotas import (
+    avatar_corresponde_a_especie,
+    avatar_data_uri as _avatar_data_uri,
+    avatar_por_indice,
+    elegir_avatar_mascota,
+)
+
 
 class Dueno(models.Model):
     id_dueno = models.AutoField(primary_key=True)
@@ -79,6 +86,7 @@ class Mascota(models.Model):
         verbose_name="Peso (kg)",
     )
     condicion_pelaje = models.CharField(max_length=100, blank=True)
+    avatar = models.CharField(max_length=20, blank=True, default="", verbose_name="Avatar")
     fecha_registro = models.DateField(auto_now_add=True)
 
     class Meta:
@@ -105,9 +113,24 @@ class Mascota(models.Model):
             if not Mascota.objects.filter(codigo_mascota=codigo).exists():
                 return codigo
 
+    @property
+    def avatar_clave(self):
+        if self.avatar and avatar_corresponde_a_especie(self.avatar, self.especie):
+            return self.avatar
+        return avatar_por_indice(self.especie, self.pk or 0)
+
+    @property
+    def avatar_url(self):
+        return _avatar_data_uri(self.avatar_clave, self.especie)
+
     def save(self, *args, **kwargs):
         if not self.codigo_mascota:
             self.codigo_mascota = self._generar_codigo()
+        if not self.avatar or not avatar_corresponde_a_especie(self.avatar, self.especie):
+            self.avatar = elegir_avatar_mascota(self.especie)
+            update_fields = kwargs.get("update_fields")
+            if update_fields is not None:
+                kwargs["update_fields"] = set(update_fields) | {"avatar"}
         super().save(*args, **kwargs)
 
 
