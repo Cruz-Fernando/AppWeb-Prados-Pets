@@ -225,7 +225,7 @@
     {% if user.es_administrador %}
     <div class="sidebar__group-label">Sistema</div>
     <a href="{% url 'usuarios:usuarios_lista' %}"
-       class="sidebar__item {% if 'usuario' in request.resolver_match.url_name or 'rol' in request.resolver_match.url_name %}sidebar__item--active{% endif %}"
+       class="sidebar__item {% if 'usuario' in request.resolver_match.url_name %}sidebar__item--active{% endif %}"
        id="nav-usuarios">
       <span class="sidebar__icon">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -235,7 +235,17 @@
           <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
         </svg>
       </span>
-      <span class="sidebar__label">Usuarios y roles</span>
+      <span class="sidebar__label">Usuarios</span>
+    </a>
+    <a href="{% url 'usuarios:roles_lista' %}"
+       class="sidebar__item {% if 'rol' in request.resolver_match.url_name %}sidebar__item--active{% endif %}"
+       id="nav-roles">
+      <span class="sidebar__icon">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+        </svg>
+      </span>
+      <span class="sidebar__label">Roles y permisos</span>
     </a>
     {% endif %}
   </nav>

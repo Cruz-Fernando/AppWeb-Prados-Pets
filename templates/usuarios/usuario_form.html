@@ -34,6 +34,9 @@
 
       <label for="{{ form.id_rol.id_for_label }}">Rol</label>
       {{ form.id_rol }}
+      <p class="app-form__hint">
+        <a href="{% url 'usuarios:roles_lista' %}">Configurar roles y módulos habilitados</a>
+      </p>
 
       <label for="{{ form.estado.id_for_label }}">Estado</label>
       {{ form.estado }}

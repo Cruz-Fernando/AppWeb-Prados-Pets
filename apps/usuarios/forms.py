@@ -86,6 +86,7 @@ class UsuarioRolForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["id_rol"].queryset = Rol.objects.order_by("nombre_rol")
+        self.fields["id_rol"].empty_label = "Selecciona un rol"
 
 
 class UsuarioCreacionForm(UserCreationForm):
@@ -111,5 +112,6 @@ class UsuarioCreacionForm(UserCreationForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["id_rol"].queryset = Rol.objects.order_by("nombre_rol")
+        self.fields["id_rol"].empty_label = "Selecciona un rol"
         for field in self.fields.values():
             field.widget.attrs.setdefault("class", "app-input")
