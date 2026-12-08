@@ -15,7 +15,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
 from apps.directorio.forms import MascotaForm, VacunacionForm
-from apps.usuarios.permissions import rol_requerido
+from apps.usuarios.permissions import modulo_requerido
 from .models import Dueno, Mascota
 from .recurrencia import NIVEL_POR_CLAVE, TODOS_LOS_NIVELES, refrescar_duenos
 
@@ -52,7 +52,7 @@ def _validar_dueno(nombre, telefono, direccion, correo):
 
 
 @login_required
-@rol_requerido('administrador', 'veterinario', 'recepcionista')
+@modulo_requerido('directorio')
 def registrar_dueno(request):
     if request.method == 'POST':
         nombre = request.POST.get('nombre', '').strip()
@@ -101,7 +101,7 @@ def registrar_dueno(request):
 
 
 @login_required
-@rol_requerido('administrador', 'veterinario', 'recepcionista')
+@modulo_requerido('directorio')
 def editar_dueno(request, dueno_id):
     """
     SW-02 / RF04 / PB-06: Edición de propietarios.
@@ -165,7 +165,7 @@ def editar_dueno(request, dueno_id):
 
 
 @login_required
-@rol_requerido('administrador', 'veterinario', 'recepcionista')
+@modulo_requerido('directorio')
 def lista_duenos(request):
     """
     Listado completo y numerado de dueños registrados.
@@ -194,7 +194,7 @@ def lista_duenos(request):
 
 
 @login_required
-@rol_requerido('administrador', 'veterinario', 'recepcionista')
+@modulo_requerido('directorio')
 def lista_mascotas(request):
     """Listado completo y numerado de mascotas registradas con su dueño."""
     mascotas = Mascota.objects.select_related('id_dueno').all().order_by('id_mascota')
@@ -202,7 +202,7 @@ def lista_mascotas(request):
 
 
 @login_required
-@rol_requerido('administrador', 'veterinario', 'recepcionista')
+@modulo_requerido('directorio')
 def registrar_mascota(request):
     if request.method == 'POST':
         form = MascotaForm(request.POST)
@@ -221,7 +221,7 @@ def registrar_mascota(request):
 
 
 @login_required
-@rol_requerido('administrador', 'veterinario', 'recepcionista')
+@modulo_requerido('directorio')
 def editar_mascota(request, mascota_id):
     mascota = get_object_or_404(
         Mascota.objects.select_related('id_dueno'),
@@ -261,7 +261,7 @@ def editar_mascota(request, mascota_id):
 
 
 @login_required
-@rol_requerido('administrador', 'veterinario', 'recepcionista')
+@modulo_requerido('directorio')
 def buscar_directorio(request):
     q = request.GET.get('q', '').strip()
     duenos = Dueno.objects.none()
@@ -315,7 +315,7 @@ def buscar_directorio(request):
 
 
 @login_required
-@rol_requerido('administrador', 'veterinario', 'recepcionista')
+@modulo_requerido('directorio')
 def autocomplete_duenos(request):
     q = request.GET.get('q', '').strip()
     resultados = []
@@ -333,7 +333,7 @@ def autocomplete_duenos(request):
 
 
 @login_required
-@rol_requerido('administrador', 'veterinario', 'recepcionista')
+@modulo_requerido('directorio')
 def exportar_directorio_excel(request):
     """
     Genera y descarga un archivo Excel (.xlsx) con dos pestañas: Dueños y Mascotas.
@@ -413,7 +413,7 @@ def exportar_directorio_excel(request):
 
 
 @login_required
-@rol_requerido('administrador', 'veterinario', 'recepcionista')
+@modulo_requerido('directorio')
 def exportar_duenos_excel(request):
     """
     Genera y descarga un archivo Excel exclusivo para la lista de Dueños.
@@ -455,7 +455,7 @@ def exportar_duenos_excel(request):
 
 
 @login_required
-@rol_requerido('administrador', 'veterinario', 'recepcionista')
+@modulo_requerido('directorio')
 def exportar_mascotas_excel(request):
     """
     Genera y descarga un archivo Excel exclusivo para la lista de Mascotas.

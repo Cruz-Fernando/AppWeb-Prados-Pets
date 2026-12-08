@@ -17,7 +17,7 @@ from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.views.generic import ListView, CreateView
 
-from apps.usuarios.permissions import rol_requerido
+from apps.usuarios.permissions import modulo_requerido
 from . import alertas
 from .carga_excel import procesar_catalogo
 from .forms import ProductoForm, ReposicionForm, CargaExcelForm, SalidaManualForm, RetirarProductoForm
@@ -33,11 +33,8 @@ from .services import (
     retirar_producto,
 )
 
-# Mismos roles que ven el módulo en el menú lateral. Antes bastaba con iniciar
-# sesión: un groomer o un domiciliario podía crear productos y mover stock
-# escribiendo la dirección a mano.
-ROLES_INVENTARIO = ('administrador', 'veterinario', 'auxiliar')
-solo_inventario = method_decorator(rol_requerido(*ROLES_INVENTARIO), name='dispatch')
+# Permiso por módulo configurable en cada rol.
+solo_inventario = method_decorator(modulo_requerido('inventario'), name='dispatch')
 
 
 # Filtros rápidos de la lista (los usan los indicadores y la campana).
@@ -169,7 +166,7 @@ def _producto_de_la_url(request, solo_activos=True):
 
 
 @login_required
-@rol_requerido(*ROLES_INVENTARIO)
+@modulo_requerido('inventario')
 def registrar_reposicion(request):
     """Añadir unidades a un producto (compra o reposición)."""
     producto = _producto_de_la_url(request)
@@ -205,7 +202,7 @@ def _volver_a_lista(request):
 
 
 @login_required
-@rol_requerido(*ROLES_INVENTARIO)
+@modulo_requerido('inventario')
 def registrar_salida(request):
     """Quitar unidades a mano, con su motivo (uso interno, vencimiento, daño, pérdida, venta...)."""
     producto = _producto_de_la_url(request)
@@ -240,7 +237,7 @@ def registrar_salida(request):
 
 
 @login_required
-@rol_requerido(*ROLES_INVENTARIO)
+@modulo_requerido('inventario')
 def retirar(request, pk):
     """Quitar un producto del inventario (no se borra: su historial queda en el Kardex)."""
     producto = get_object_or_404(Producto, pk=pk, activo=True)
@@ -262,7 +259,7 @@ def retirar(request, pk):
 
 
 @login_required
-@rol_requerido(*ROLES_INVENTARIO)
+@modulo_requerido('inventario')
 @require_POST
 def reactivar(request, pk):
     producto = get_object_or_404(Producto, pk=pk, activo=False)
@@ -274,7 +271,7 @@ def reactivar(request, pk):
 
 
 @login_required
-@rol_requerido(*ROLES_INVENTARIO)
+@modulo_requerido('inventario')
 def cargar_catalogo_excel(request):
     """PB-13 / RF09: carga masiva del catálogo desde la plantilla de Excel."""
     errores, avisos, exitos = [], [], 0
@@ -298,7 +295,7 @@ def cargar_catalogo_excel(request):
 
 
 @login_required
-@rol_requerido(*ROLES_INVENTARIO)
+@modulo_requerido('inventario')
 def exportar_inventario_excel(request):
     """
     Genera un archivo .xlsx con el listado actual de productos en inventario.
@@ -358,7 +355,7 @@ def exportar_inventario_excel(request):
 
 
 @login_required
-@rol_requerido(*ROLES_INVENTARIO)
+@modulo_requerido('inventario')
 def descargar_plantilla_excel(request):
     """
     Entrega la plantilla oficial (static/plantillas/Plantilla_Carga_Inventario_PradosPets.xlsx,
@@ -572,7 +569,7 @@ def _producto_a_dict(producto):
 
 
 @login_required
-@rol_requerido(*ROLES_INVENTARIO)
+@modulo_requerido('inventario')
 def buscar_producto(request):
     """AJAX: productos activos por nombre o código, con las unidades que se pueden usar."""
     q = (request.GET.get('q') or '').strip()
@@ -587,7 +584,7 @@ def buscar_producto(request):
 
 
 @login_required
-@rol_requerido(*ROLES_INVENTARIO)
+@modulo_requerido('inventario')
 def insumos_peluqueria(request):
     """Qué insumos gasta cada servicio de peluquería (se descuentan al agendar la cita)."""
     if request.method == 'POST':

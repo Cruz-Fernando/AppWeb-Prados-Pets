@@ -1,0 +1,12 @@
+{% with vista=request.resolver_match.url_name %}
+<nav class="usr-tabs" aria-label="Secciones de usuarios y roles">
+  <a href="{% url 'usuarios:usuarios_lista' %}"
+     class="usr-tab{% if 'usuario' in vista %} is-activa{% endif %}"{% if 'usuario' in vista %} aria-current="page"{% endif %}>
+    Usuarios
+  </a>
+  <a href="{% url 'usuarios:roles_lista' %}"
+     class="usr-tab{% if 'rol' in vista %} is-activa{% endif %}"{% if 'rol' in vista %} aria-current="page"{% endif %}>
+    Roles y permisos
+  </a>
+</nav>
+{% endwith %}

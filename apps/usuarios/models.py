@@ -1,13 +1,26 @@
 from django.contrib.auth.models import AbstractUser
 from django.db import models
 
+from .modulos import (
+    MODULO_POR_CLAVE,
+    TODAS_LAS_CLAVES,
+    modulos_por_defecto_para,
+    normalizar_modulos,
+)
+
 
 class Rol(models.Model):
-    """Roles del sistema: administrador, veterinario, auxiliar, groomer, domiciliario."""
+    """Roles del sistema y los módulos que el administrador habilita para cada uno."""
 
     id_rol = models.AutoField(primary_key=True)
     nombre_rol = models.CharField(max_length=50, unique=True)
     descripcion = models.CharField(max_length=255, blank=True)
+    modulos = models.JSONField(
+        null=True,
+        blank=True,
+        default=None,
+        verbose_name="Módulos habilitados",
+    )
 
     class Meta:
         verbose_name = "Rol"
@@ -15,6 +28,35 @@ class Rol(models.Model):
 
     def __str__(self):
         return self.nombre_rol
+
+    @property
+    def es_administrador(self):
+        return (self.nombre_rol or "").strip().lower() == "administrador"
+
+    @property
+    def modulos_activos(self):
+        if self.es_administrador:
+            return frozenset(TODAS_LAS_CLAVES)
+        if self.modulos is None:
+            return frozenset(modulos_por_defecto_para(self.nombre_rol))
+        return frozenset(self.modulos)
+
+    @property
+    def modulos_detalle(self):
+        activos = self.modulos_activos
+        return [MODULO_POR_CLAVE[c] for c in TODAS_LAS_CLAVES if c in activos]
+
+    def tiene_modulo(self, clave):
+        return clave in self.modulos_activos
+
+    def save(self, *args, **kwargs):
+        if self.es_administrador:
+            self.modulos = list(TODAS_LAS_CLAVES)
+        elif self.modulos is None:
+            self.modulos = modulos_por_defecto_para(self.nombre_rol)
+        else:
+            self.modulos = normalizar_modulos(self.modulos)
+        super().save(*args, **kwargs)
 
 
 class Usuario(AbstractUser):
@@ -55,7 +97,23 @@ class Usuario(AbstractUser):
         """True si el usuario es superusuario o su rol asignado es 'administrador'."""
         if self.is_superuser:
             return True
-        return bool(self.id_rol and self.id_rol.nombre_rol == "administrador")
+        return bool(self.id_rol and self.id_rol.es_administrador)
+
+    @property
+    def puede(self):
+        """Mapa {clave_modulo: bool} para usar en plantillas: {% if user.puede.calendario %}."""
+        if self.is_superuser or self.es_administrador:
+            return {clave: True for clave in TODAS_LAS_CLAVES}
+        activos = self.id_rol.modulos_activos if self.id_rol_id else frozenset()
+        return {clave: clave in activos for clave in TODAS_LAS_CLAVES}
+
+    def tiene_modulo(self, *claves):
+        if self.is_superuser or self.es_administrador:
+            return True
+        if not self.id_rol_id:
+            return False
+        activos = self.id_rol.modulos_activos
+        return any(clave in activos for clave in claves)
 
     def save(self, *args, **kwargs):
         if self.is_superuser and self.id_rol_id is None:
@@ -84,7 +142,7 @@ class Usuario(AbstractUser):
         # viene del alta de usuario, de la edición de rol o del propio
         # Django Admin.
         self.is_staff = self.is_superuser or (
-            self.id_rol_id is not None and self.id_rol.nombre_rol == "administrador"
+            self.id_rol_id is not None and self.id_rol.es_administrador
         )
 
         super().save(*args, **kwargs)

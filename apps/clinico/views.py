@@ -15,7 +15,7 @@ from apps.agendamiento.models import Cita
 from apps.directorio.models import Mascota
 from apps.inventario.services import StockInsuficiente, avisos_stock_bajo, devolver_movimientos
 from apps.peluqueria.models import CitaPeluqueria
-from apps.usuarios.permissions import rol_requerido
+from apps.usuarios.permissions import modulo_requerido, tiene_modulo
 
 from . import presentacion
 from .insumos import descontar_insumos, leer_insumos
@@ -42,10 +42,7 @@ from .pdf import render_pdf
 from .recordatorios import DIAS_ATRASO, calcular_recordatorios, describir_intervalo, fechas_recordatorio
 from .registros import TIPOS, obtener_tipo
 
-# La historia clínica es información sensible: solo la consulta el personal
-# que ve el módulo en el menú lateral. Antes bastaba con iniciar sesión.
-ROLES_CLINICO = ('administrador', 'veterinario', 'auxiliar')
-ROLES_RECORDATORIOS = ROLES_CLINICO + ('groomer',)
+# Permisos por módulo configurados por el administrador en cada rol.
 
 
 def _puede_editar_intervalos(user):
@@ -61,7 +58,7 @@ def _cita_de_recordatorio(tipo, cita_id):
 
 
 @login_required
-@rol_requerido(*ROLES_RECORDATORIOS)
+@modulo_requerido('recordatorios')
 def recordatorios(request):
     hoy = timezone.localdate()
     puede_editar_intervalos = _puede_editar_intervalos(request.user)
@@ -122,7 +119,7 @@ def recordatorios(request):
 
 
 @login_required
-@rol_requerido(*ROLES_RECORDATORIOS)
+@modulo_requerido('recordatorios')
 @require_POST
 def recordatorio_avisado(request):
     """
@@ -175,13 +172,17 @@ def _es_admin(user):
 
 
 def puede_registrar(user):
-    """Crear o editar registros clínicos, ingresar y dar de alta: médicos y admin."""
-    return _es_admin(user) or _rol(user) == 'veterinario'
+    """Crear o editar registros clínicos, ingresar y dar de alta: admin o roles clínicos (excepto auxiliar)."""
+    if _es_admin(user):
+        return True
+    if _rol(user) in ('auxiliar', 'recepcionista'):
+        return False
+    return tiene_modulo(user, 'historia_clinica', 'hospitalizacion')
 
 
 def puede_evolucionar(user):
-    """Notas de evolución en hospitalización: también el personal auxiliar."""
-    return puede_registrar(user) or _rol(user) == 'auxiliar'
+    """Notas de evolución en hospitalización: quien tenga acceso al módulo de hospitalización."""
+    return puede_registrar(user) or tiene_modulo(user, 'hospitalizacion')
 
 
 def puede_editar(user, registro):
@@ -247,7 +248,7 @@ def _fallecido(mascota):
 # ===========================================================================
 
 @login_required
-@rol_requerido(*ROLES_CLINICO)
+@modulo_requerido('historia_clinica')
 def seleccionar_mascota_historial(request):
     q = request.GET.get('q', '').strip()
     mascotas = (
@@ -329,7 +330,7 @@ def _proximos_eventos(mascota):
 
 
 @login_required
-@rol_requerido(*ROLES_CLINICO)
+@modulo_requerido('historia_clinica')
 def historial_clinico(request, mascota_id):
     mascota = get_object_or_404(Mascota.objects.select_related('id_dueno'), id_mascota=mascota_id)
     vista = request.GET.get('vista', 'linea')
@@ -363,7 +364,7 @@ def historial_clinico(request, mascota_id):
 
 
 @login_required
-@rol_requerido(*ROLES_CLINICO)
+@modulo_requerido('historia_clinica')
 def nuevo_registro(request, mascota_id, tipo):
     mascota = get_object_or_404(Mascota.objects.select_related('id_dueno'), id_mascota=mascota_id)
     definicion = obtener_tipo(tipo)
@@ -446,7 +447,7 @@ def nuevo_registro(request, mascota_id, tipo):
 
 
 @login_required
-@rol_requerido(*ROLES_CLINICO)
+@modulo_requerido('historia_clinica')
 def registro_detalle(request, pk):
     registro = get_object_or_404(
         RegistroClinico.objects.select_related('mascota__id_dueno', 'profesional', 'anulado_por',
@@ -471,7 +472,7 @@ def registro_detalle(request, pk):
 
 
 @login_required
-@rol_requerido(*ROLES_CLINICO)
+@modulo_requerido('historia_clinica')
 def editar_registro(request, pk):
     registro = get_object_or_404(RegistroClinico.objects.select_related('mascota__id_dueno'), pk=pk)
     if not puede_editar(request.user, registro):
@@ -538,7 +539,7 @@ def editar_registro(request, pk):
 
 
 @login_required
-@rol_requerido(*ROLES_CLINICO)
+@modulo_requerido('historia_clinica')
 @require_POST
 def anular_registro(request, pk):
     registro = get_object_or_404(RegistroClinico, pk=pk)
@@ -568,7 +569,7 @@ def anular_registro(request, pk):
 
 
 @login_required
-@rol_requerido(*ROLES_CLINICO)
+@modulo_requerido('historia_clinica')
 def registro_pdf(request, pk):
     registro = get_object_or_404(
         RegistroClinico.objects.select_related('mascota__id_dueno', 'profesional', 'anulado_por'), pk=pk)
@@ -585,7 +586,7 @@ def registro_pdf(request, pk):
 
 
 @login_required
-@rol_requerido(*ROLES_CLINICO)
+@modulo_requerido('historia_clinica')
 def receta_pdf(request, pk):
     """PDF del récipe médico de un registro (PB-15)."""
     registro = get_object_or_404(
@@ -605,7 +606,7 @@ def receta_pdf(request, pk):
 
 
 @login_required
-@rol_requerido(*ROLES_CLINICO)
+@modulo_requerido('historia_clinica')
 def historia_pdf(request, mascota_id):
     mascota = get_object_or_404(Mascota.objects.select_related('id_dueno'), id_mascota=mascota_id)
     incluir_anulados = request.GET.get('anulados') == '1'
@@ -637,7 +638,7 @@ def historia_pdf(request, mascota_id):
 # ===========================================================================
 
 @login_required
-@rol_requerido(*ROLES_CLINICO)
+@modulo_requerido('hospitalizacion')
 def hospitalizacion_lista(request):
     activos = (Hospitalizacion.objects.filter(estado='ACTIVO')
                .select_related('mascota__id_dueno', 'profesional_ingreso')
@@ -662,7 +663,7 @@ def hospitalizacion_lista(request):
 
 
 @login_required
-@rol_requerido(*ROLES_CLINICO)
+@modulo_requerido('hospitalizacion')
 def ingresar_paciente(request):
     if not puede_registrar(request.user):
         return _sin_permiso(request, 'Solo médicos veterinarios o administradores pueden ingresar pacientes.')
@@ -688,7 +689,7 @@ def ingresar_paciente(request):
 
 
 @login_required
-@rol_requerido(*ROLES_CLINICO)
+@modulo_requerido('hospitalizacion')
 def hospitalizacion_detalle(request, pk):
     hosp = get_object_or_404(
         Hospitalizacion.objects.select_related('mascota__id_dueno', 'profesional_ingreso', 'profesional_alta'),
@@ -721,7 +722,7 @@ def hospitalizacion_detalle(request, pk):
 
 
 @login_required
-@rol_requerido(*ROLES_CLINICO)
+@modulo_requerido('hospitalizacion')
 def dar_alta(request, pk):
     hosp = get_object_or_404(Hospitalizacion.objects.select_related('mascota__id_dueno'), pk=pk)
     if not puede_registrar(request.user):
@@ -747,7 +748,7 @@ def dar_alta(request, pk):
 
 
 @login_required
-@rol_requerido(*ROLES_CLINICO)
+@modulo_requerido('hospitalizacion')
 def hospitalizacion_pdf(request, pk):
     hosp = get_object_or_404(
         Hospitalizacion.objects.select_related('mascota__id_dueno', 'profesional_ingreso', 'profesional_alta'),

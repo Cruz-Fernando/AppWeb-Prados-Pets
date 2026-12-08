@@ -16,34 +16,120 @@
       <div class="app-topbar__breadcrumb">
         <a href="{% url 'usuarios:dashboard' %}">Panel</a>
         <span class="app-topbar__sep">›</span>
-        <a href="{% url 'usuarios:roles_lista' %}">Roles</a>
+        <a href="{% url 'usuarios:roles_lista' %}">Roles y permisos</a>
         <span class="app-topbar__sep">›</span>
         <span class="app-topbar__current">{% if modo == "nuevo" %}Nuevo rol{% else %}Editar rol{% endif %}</span>
       </div>
     </header>
-    <main class="app-content app-content--narrow">
-    <h1>{% if modo == "nuevo" %}Nuevo rol{% else %}Editar rol{% endif %}</h1>
+    <main class="app-content app-content--rol">
+      <h1>{% if modo == "nuevo" %}Nuevo rol{% else %}Editar rol{% endif %}</h1>
+      <p class="app-content__subtitle">
+        Define el nombre del rol y elige exactamente a qué módulos podrá acceder el personal asignado.
+      </p>
 
-    {% if form.errors %}
-      <p class="auth-form__error">Revisa los datos del formulario.</p>
-    {% endif %}
+      {% if form.errors %}
+        <p class="auth-form__error">Revisa los datos del formulario.</p>
+      {% endif %}
 
-    <form method="post" class="app-form">
-      {% csrf_token %}
+      <form method="post" class="app-form app-form--rol">
+        {% csrf_token %}
 
-      <label for="{{ form.nombre_rol.id_for_label }}">Nombre del rol</label>
-      {{ form.nombre_rol }}
-      {% if form.nombre_rol.errors %}<p class="app-form__field-error">{{ form.nombre_rol.errors|striptags }}</p>{% endif %}
+        <label for="{{ form.nombre_rol.id_for_label }}">Nombre del rol</label>
+        {{ form.nombre_rol }}
+        {% if form.nombre_rol.errors %}<p class="app-form__field-error">{{ form.nombre_rol.errors|striptags }}</p>{% endif %}
 
-      <label for="{{ form.descripcion.id_for_label }}">Descripción</label>
-      {{ form.descripcion }}
+        <label for="{{ form.descripcion.id_for_label }}">Descripción</label>
+        {{ form.descripcion }}
+        {% if form.descripcion.errors %}<p class="app-form__field-error">{{ form.descripcion.errors|striptags }}</p>{% endif %}
 
-      <div class="app-form__actions">
-        <a href="{% url 'usuarios:roles_lista' %}" class="btn btn--ghost">Cancelar</a>
-        <button type="submit" class="btn btn--primary">Guardar</button>
-      </div>
-    </form>
+        <section class="rol-modulos" aria-labelledby="titulo-modulos">
+          <div class="rol-modulos__head">
+            <div>
+              <h2 id="titulo-modulos">Módulos habilitados</h2>
+              <p class="rol-modulos__sub">
+                {% if es_rol_admin %}
+                  El rol <strong>administrador</strong> siempre tiene acceso total a todos los módulos y a la gestión de usuarios y roles.
+                {% else %}
+                  Marca los módulos que podrá ver y usar este rol.
+                {% endif %}
+              </p>
+            </div>
+            {% if not es_rol_admin %}
+              <span class="rol-contador" id="rol-contador">{{ seleccionados|length }} de {{ total_modulos }} seleccionados</span>
+            {% endif %}
+          </div>
+
+          {% if es_rol_admin %}
+            <div class="rol-admin-aviso">
+              Todos los módulos ({{ total_modulos }}/{{ total_modulos }}) + Usuarios y roles permanecen habilitados automáticamente para el administrador.
+            </div>
+          {% else %}
+            <div class="rol-presets" role="group" aria-label="Plantillas rápidas de permisos">
+              <span class="rol-presets__label">Plantillas rápidas:</span>
+              {% for p in plantillas_rol %}
+                <button type="button" class="rol-preset-btn" data-modulos='{{ p.modulos_json|safe }}'>{{ p.nombre }}</button>
+              {% endfor %}
+              <button type="button" class="rol-preset-btn rol-preset-btn--sec" data-modulos='{{ todas_claves_json|safe }}'>Marcar todos</button>
+              <button type="button" class="rol-preset-btn rol-preset-btn--sec" data-modulos='[]'>Limpiar</button>
+            </div>
+
+            {% for nombre_grupo, lista_modulos in grupos_modulos %}
+              <div class="rol-grupo">
+                <h3 class="rol-grupo__titulo">{{ nombre_grupo }}</h3>
+                <div class="rol-grupo__grid">
+                  {% for m in lista_modulos %}
+                    <label class="rol-check" for="id_mod_{{ m.clave }}">
+                      <input type="checkbox"
+                             id="id_mod_{{ m.clave }}"
+                             name="modulos"
+                             value="{{ m.clave }}"
+                             {% if m.clave in seleccionados %}checked{% endif %}>
+                      <span class="rol-check__body">
+                        <strong class="rol-check__titulo">{{ m.nombre }}</strong>
+                        <span class="rol-check__desc">{{ m.descripcion }}</span>
+                      </span>
+                    </label>
+                  {% endfor %}
+                </div>
+              </div>
+            {% endfor %}
+          {% endif %}
+        </section>
+
+        <div class="app-form__actions">
+          <a href="{% url 'usuarios:roles_lista' %}" class="btn btn--ghost">Cancelar</a>
+          <button type="submit" class="btn btn--primary">Guardar rol</button>
+        </div>
+      </form>
     </main>
   </div>
 </div>
+
+{% if not es_rol_admin %}
+<script>
+(function () {
+  const checks = Array.from(document.querySelectorAll('input[name="modulos"]'));
+  const contador = document.getElementById('rol-contador');
+  const total = checks.length;
+
+  function actualizarContador() {
+    if (!contador) return;
+    const activos = checks.filter(c => c.checked).length;
+    contador.textContent = activos + ' de ' + total + ' seleccionados';
+  }
+
+  checks.forEach(c => c.addEventListener('change', actualizarContador));
+
+  document.querySelectorAll('.rol-preset-btn').forEach(btn => {
+    btn.addEventListener('click', function () {
+      const lista = new Set(JSON.parse(this.dataset.modulos || '[]'));
+      checks.forEach(c => { c.checked = lista.has(c.value); });
+      actualizarContador();
+    });
+  });
+
+  actualizarContador();
+})();
+</script>
+{% endif %}
 {% endblock %}

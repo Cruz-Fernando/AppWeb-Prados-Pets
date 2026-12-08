@@ -1,6 +1,9 @@
 from django import forms
+from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.utils import timezone
+
+from apps.usuarios.permissions import filtro_veterinarios
 
 from .models import Cita, hora_fin_por_defecto
 
@@ -68,6 +71,10 @@ class CitaForm(forms.ModelForm):
         # BUG-04: si se deja vacía, se asume hora de inicio + 30 min
         self.fields["hora_fin"].required = False
         # Opción vacía en español (la de Django 6.1 sale como "- Select an option -")
+        self.fields["veterinario"].queryset = (
+            get_user_model().objects.filter(filtro_veterinarios(), estado="activo")
+            .order_by("nombre_completo", "username")
+        )
         self.fields["veterinario"].empty_label = "Selecciona un veterinario"
 
     def clean_fecha(self):

@@ -22,15 +22,14 @@ from apps.directorio.models import Dueno
 from apps.directorio.recurrencia import refrescar_duenos
 from apps.inventario.models import Producto, Servicio
 from apps.inventario.services import disponibilidad
-from apps.usuarios.permissions import rol_requerido
+from apps.usuarios.permissions import modulo_requerido
 from config.pdf import render_pdf
 
 from . import servicios
 from .models import Factura, MovimientoCaja
 from .servicios import FacturaError
 
-ROLES_CAJA = ('administrador', 'auxiliar')
-solo_caja = rol_requerido(*ROLES_CAJA)
+solo_caja = modulo_requerido('facturacion')
 
 
 def _fecha(texto):

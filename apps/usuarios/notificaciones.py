@@ -12,10 +12,7 @@ no retrasa ninguna pantalla.
 
 from django.utils import timezone
 
-from .permissions import tiene_rol
-
-ROLES_RECORDATORIOS = ("administrador", "veterinario", "auxiliar", "groomer")
-ROLES_INVENTARIO = ("administrador", "veterinario", "auxiliar")
+from .permissions import tiene_modulo
 
 # Cuántos recordatorios se muestran en la campana (el resto, en la pantalla).
 MAX_RECORDATORIOS = 5
@@ -35,8 +32,8 @@ def obtener_notificaciones(usuario, hoy=None):
         "recordatorios": [],
         "total_recordatorios": 0,
         "inventario": [],
-        "ve_recordatorios": tiene_rol(usuario, *ROLES_RECORDATORIOS),
-        "ve_inventario": tiene_rol(usuario, *ROLES_INVENTARIO),
+        "ve_recordatorios": tiene_modulo(usuario, "recordatorios"),
+        "ve_inventario": tiene_modulo(usuario, "inventario"),
     }
 
     if datos["ve_recordatorios"]:

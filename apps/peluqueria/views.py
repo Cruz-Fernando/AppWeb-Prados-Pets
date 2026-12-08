@@ -18,7 +18,7 @@ from django.views.decorators.http import require_POST
 from apps.agendamiento.recomendaciones import RECOMENDACIONES_PELUQUERIA
 from apps.directorio.models import Mascota
 from apps.inventario.services import StockInsuficiente, avisos_stock_bajo
-from apps.usuarios.permissions import rol_requerido
+from apps.usuarios.permissions import filtro_groomers, modulo_requerido
 from config.marca import contexto_marca
 from config.pdf import render_pdf
 
@@ -30,7 +30,7 @@ from .models import CitaPeluqueria
 Usuario = get_user_model()
 
 # Mismos roles que ven «Peluquería» en el menú lateral.
-ROLES_PELUQUERIA = ('administrador', 'groomer', 'auxiliar')
+# Permiso por módulo configurable en cada rol.
 
 # Cuándo recordar el próximo baño (pantalla Recordatorios). Por defecto, 1 mes.
 INTERVALOS_BANO = [
@@ -151,11 +151,11 @@ def _rechazar(request, mensaje, mascota=None):
 
 
 @login_required
-@rol_requerido(*ROLES_PELUQUERIA)
+@modulo_requerido('peluqueria')
 def panel_peluqueria(request):
 
     groomers = Usuario.objects.filter(
-        id_rol__nombre_rol='groomer', estado='activo'
+        filtro_groomers(), estado='activo'
     ).order_by('nombre_completo')
 
     # Tras guardar, la página se recarga (con el mensaje de éxito visible) y
@@ -192,7 +192,7 @@ def panel_peluqueria(request):
 
 
 @login_required
-@rol_requerido(*ROLES_PELUQUERIA)
+@modulo_requerido('peluqueria')
 def buscar_mascota(request):
     """AJAX: busca mascotas y devuelve especie/tipo."""
     q = request.GET.get('q', '').strip()
@@ -209,7 +209,7 @@ def buscar_mascota(request):
 
 
 @login_required
-@rol_requerido(*ROLES_PELUQUERIA)
+@modulo_requerido('peluqueria')
 def guardar_cita(request):
     if request.method != 'POST':
         return redirect('peluqueria:panel_peluqueria')
@@ -242,7 +242,7 @@ def guardar_cita(request):
     groomer_id = (request.POST.get('groomer_id') or '').strip()
     if groomer_id.isdigit():
         groomer = Usuario.objects.filter(
-            pk=int(groomer_id), id_rol__nombre_rol='groomer', estado='activo'
+            filtro_groomers(), pk=int(groomer_id), estado='activo'
         ).first()
     if groomer is None:
         return _rechazar(request, 'Selecciona un groomer activo para la cita.', mascota)
@@ -336,7 +336,7 @@ def _crear_cita_con_insumos(
 
 
 @login_required
-@rol_requerido(*ROLES_PELUQUERIA)
+@modulo_requerido('peluqueria')
 @require_POST
 def cancelar_cita(request, pk):
     """
@@ -369,7 +369,7 @@ def cancelar_cita(request, pk):
 
 
 @login_required
-@rol_requerido(*ROLES_PELUQUERIA)
+@modulo_requerido('peluqueria')
 def comprobante_pdf(request, pk):
     """Comprobante de la cita de peluquería con la marca de Prados Pets."""
     cita = get_object_or_404(CitaPeluqueria.objects.select_related('groomer', 'mascota__id_dueno'), pk=pk)

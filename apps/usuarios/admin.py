@@ -39,7 +39,7 @@ class UsuarioAdmin(BaseUserAdmin):
 
 @admin.register(Rol)
 class RolAdmin(admin.ModelAdmin):
-    list_display = ("nombre_rol", "descripcion")
+    list_display = ("nombre_rol", "descripcion", "modulos")
 
     def has_module_permission(self, request):
         return _es_admin(request)

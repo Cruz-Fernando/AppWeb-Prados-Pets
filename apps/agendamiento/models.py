@@ -8,6 +8,7 @@ from django.db.models import Q, UniqueConstraint
 from django.utils import timezone
 
 from apps.directorio.models import Mascota
+from apps.usuarios.permissions import filtro_veterinarios
 
 # Misma duración por defecto que usa el calendario para citas sin hora_fin
 DURACION_DEFECTO_MIN = 30
@@ -71,7 +72,7 @@ class Cita(models.Model):
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="citas_asignadas",
-        limit_choices_to={"id_rol__nombre_rol": "veterinario"},
+        limit_choices_to=filtro_veterinarios,
         db_column="id_usuario_creo_id",
     )
     tipo_servicio = models.CharField(

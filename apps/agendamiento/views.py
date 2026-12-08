@@ -16,7 +16,7 @@ from apps.directorio.models import Mascota
 from apps.peluqueria import confirmacion
 from apps.peluqueria.cancelacion import puede_cancelar as puede_cancelar_peluqueria
 from apps.peluqueria.models import CitaPeluqueria
-from apps.usuarios.permissions import rol_requerido, tiene_rol
+from apps.usuarios.permissions import modulo_requerido, tiene_modulo
 
 from config.pdf import render_pdf
 
@@ -42,7 +42,7 @@ def _mascota_para_buscador(m):
 
 
 @login_required
-@rol_requerido('administrador', 'veterinario', 'recepcionista')
+@modulo_requerido('agendar_cita')
 def agendar_cita(request):
     """HU06 / PB-08 / PC-07: Agendar consultas médicas con validación en Formulario."""
     if request.method == "POST":
@@ -89,7 +89,7 @@ def agendar_cita(request):
 
 
 @login_required
-@rol_requerido('administrador', 'veterinario', 'recepcionista')
+@modulo_requerido('agendar_cita')
 def buscar_mascotas_ajax(request):
     q = request.GET.get("q", "").strip()
     resultados = []
@@ -105,7 +105,7 @@ def buscar_mascotas_ajax(request):
 
 
 @login_required
-@rol_requerido('administrador', 'veterinario', 'recepcionista')
+@modulo_requerido('agendar_cita')
 def cita_pdf(request, pk):
     """Comprobante de la cita con la marca de Prados Pets."""
     cita = get_object_or_404(Cita.objects.select_related("mascota__id_dueno", "veterinario"), pk=pk)
@@ -129,7 +129,7 @@ MOTIVO_CANCELACION_MAX = 255
 
 
 @login_required
-@rol_requerido('administrador', 'veterinario', 'recepcionista')
+@modulo_requerido('agendar_cita')
 @require_POST
 def cancelar_cita(request, pk):
     """
@@ -171,7 +171,7 @@ def cancelar_cita(request, pk):
 
 
 @login_required
-@rol_requerido('administrador', 'veterinario', 'groomer', 'recepcionista')
+@modulo_requerido('calendario')
 def calendario(request):
     """HU08: Calendario visual diario y semanal."""
     vista = request.GET.get("vista", "semana")
@@ -206,7 +206,7 @@ def calendario(request):
 
     # RF05: el botón «Cancelar» solo aparece a quien puede usarlo
     # (mismos roles que cancelar_cita y peluqueria.cancelar_cita).
-    cancela_consultas = tiene_rol(request.user, "administrador", "veterinario", "recepcionista")
+    cancela_consultas = tiene_modulo(request.user, "agendar_cita")
     for e in eventos_consulta:
         e.puede_cancelar = cancela_consultas
     pelu_por_id = {c.pk: c for c in citas_pelu}

@@ -16,7 +16,7 @@ Quién puede cancelar: el administrador, el auxiliar y el groomer de la cita.
 
 from django.db import transaction
 
-from apps.usuarios.permissions import obtener_rol, tiene_rol
+from apps.usuarios.permissions import tiene_modulo
 
 MOTIVO_MAX = 255
 
@@ -27,10 +27,11 @@ class CancelacionNoPermitida(Exception):
 
 def puede_cancelar(usuario, cita):
     """True si el usuario puede cancelar esa cita de peluquería."""
-    if tiene_rol(usuario, 'administrador', 'auxiliar'):
+    if not tiene_modulo(usuario, 'peluqueria') and not tiene_modulo(usuario, 'facturacion'):
+        return False
+    if tiene_modulo(usuario, 'facturacion'):
         return True
-    return (obtener_rol(usuario) == 'groomer'
-            and cita.groomer_id is not None and cita.groomer_id == usuario.pk)
+    return cita.groomer_id is not None and cita.groomer_id == usuario.pk
 
 
 def cancelar_cita_peluqueria(cita, motivo):

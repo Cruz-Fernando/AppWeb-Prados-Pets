@@ -5,6 +5,7 @@ from django.db import models
 from django.core.validators import MinValueValidator
 
 from apps.directorio.models import Mascota
+from apps.usuarios.permissions import filtro_groomers
 
 # Comisión del groomer sobre el precio del servicio (regla de la rama Abel).
 COMISION_GROOMER_PORCENTAJE = Decimal('0.40')
@@ -52,7 +53,7 @@ class CitaPeluqueria(models.Model):
         on_delete=models.SET_NULL,
         null=True, blank=True,
         related_name='citas_peluqueria',
-        limit_choices_to={'id_rol__nombre_rol': 'groomer'},
+        limit_choices_to=filtro_groomers,
         verbose_name='Groomer responsable',
     )
     creado_en           = models.DateTimeField(auto_now_add=True)

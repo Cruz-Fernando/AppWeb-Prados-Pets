@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Roles · Prados Pets{% endblock %}
+{% block title %}Roles y permisos · Prados Pets{% endblock %}
 {% block body %}
 <div class="app-shell">
   {% include "usuarios/_sidebar.html" %}
@@ -16,18 +16,19 @@
       <div class="app-topbar__breadcrumb">
         <a href="{% url 'usuarios:dashboard' %}">Panel</a>
         <span class="app-topbar__sep">›</span>
-        <span class="app-topbar__current">Usuarios y Roles</span>
+        <a href="{% url 'usuarios:usuarios_lista' %}">Usuarios y roles</a>
         <span class="app-topbar__sep">›</span>
-        <span class="app-topbar__current">Roles</span>
+        <span class="app-topbar__current">Roles y permisos</span>
       </div>
     </header>
     <main class="app-content">
     <div class="app-toolbar">
-      <h1>Roles</h1>
+      <h1>Roles y permisos</h1>
       <a href="{% url 'usuarios:rol_nuevo' %}" class="btn btn--primary">Nuevo rol</a>
     </div>
+    {% include "usuarios/_pestanas.html" %}
     <p class="app-content__subtitle">
-      Roles del sistema y su descripción. Un rol no se puede eliminar mientras tenga usuarios asignados.
+      Crea roles (por ejemplo, veterinario, groomer o auxiliar) y habilita los módulos a los que puede entrar cada uno.
     </p>
 
     {% if messages %}
@@ -42,7 +43,7 @@
       <thead>
         <tr>
           <th>Rol</th>
-          <th>Descripción</th>
+          <th>Módulos habilitados</th>
           <th>Usuarios</th>
           <th></th>
         </tr>
@@ -50,12 +51,31 @@
       <tbody>
         {% for rol in roles %}
         <tr>
-          <td>{{ rol.nombre_rol }}</td>
-          <td>{{ rol.descripcion|default:"—" }}</td>
-          <td>{{ rol.usuarios.count }}</td>
+          <td>
+            <strong>{{ rol.nombre_rol }}</strong>
+            {% if rol.descripcion %}
+              <div class="rol-desc-tabla">{{ rol.descripcion }}</div>
+            {% endif %}
+          </td>
+          <td>
+            {% if rol.es_administrador %}
+              <span class="rol-tag rol-tag--admin">Todos los módulos + Usuarios y roles</span>
+            {% elif rol.modulos_detalle %}
+              <div class="rol-tags">
+                {% for modulo in rol.modulos_detalle %}
+                  <span class="rol-tag">{{ modulo.nombre }}</span>
+                {% endfor %}
+              </div>
+            {% else %}
+              <span class="rol-tag rol-tag--vacio">Sin módulos habilitados</span>
+            {% endif %}
+          </td>
+          <td>{{ rol.total_usuarios }}</td>
           <td class="app-table__actions">
             <a href="{% url 'usuarios:rol_editar' rol.pk %}">Editar</a>
-            <a href="{% url 'usuarios:rol_eliminar' rol.pk %}" class="app-table__danger-link">Eliminar</a>
+            {% if not rol.es_administrador %}
+              <a href="{% url 'usuarios:rol_eliminar' rol.pk %}" class="app-table__danger-link">Eliminar</a>
+            {% endif %}
           </td>
         </tr>
         {% empty %}

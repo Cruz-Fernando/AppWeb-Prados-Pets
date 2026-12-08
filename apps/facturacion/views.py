@@ -24,17 +24,15 @@ from openpyxl.styles import Alignment, Font, PatternFill
 
 from apps.peluqueria.cancelacion import CancelacionNoPermitida, cancelar_cita_peluqueria
 from apps.peluqueria.models import CitaPeluqueria
-from apps.usuarios.permissions import obtener_rol, rol_requerido
+from apps.usuarios.permissions import filtro_groomers, modulo_requerido, tiene_modulo
 
 from .ganancias import PERIODOS, rango_de, resumen
 
 Usuario = get_user_model()
 
-ROLES_FACTURACION = ('administrador', 'auxiliar', 'groomer')
-
-
-def _es_groomer(usuario):
-    return not usuario.is_superuser and obtener_rol(usuario) == 'groomer'
+def _solo_sus_ganancias(usuario):
+    """Quien no tiene Facturación y caja solo ve sus propias ganancias y no cierra servicios."""
+    return not tiene_modulo(usuario, 'facturacion')
 
 
 def _fecha(texto):
@@ -51,8 +49,8 @@ def _filtros(request):
         periodo = 'semana'
     desde, hasta = rango_de(periodo, _fecha(request.GET.get('desde')), _fecha(request.GET.get('hasta')))
 
-    groomers = Usuario.objects.filter(id_rol__nombre_rol='groomer').order_by('nombre_completo', 'username')
-    if _es_groomer(request.user):
+    groomers = Usuario.objects.filter(filtro_groomers()).order_by('nombre_completo', 'username')
+    if _solo_sus_ganancias(request.user):
         groomer = request.user
     else:
         gid = (request.GET.get('groomer') or '').strip()
@@ -70,11 +68,11 @@ def _query(periodo, desde, hasta, groomer):
 
 
 @login_required
-@rol_requerido(*ROLES_FACTURACION)
+@modulo_requerido('facturacion', 'ganancias_peluqueria')
 def panel(request):
     periodo, desde, hasta, groomer, groomers = _filtros(request)
     datos = resumen(desde, hasta, groomer=groomer)
-    puede_cerrar = not _es_groomer(request.user)
+    puede_cerrar = not _solo_sus_ganancias(request.user)
     return render(request, 'facturacion/panel.html', {
         'periodos': PERIODOS,
         'periodo': periodo,
@@ -82,7 +80,7 @@ def panel(request):
         'hasta': hasta,
         'groomer': groomer,
         'groomers': groomers,
-        'es_groomer': _es_groomer(request.user),
+        'es_groomer': _solo_sus_ganancias(request.user),
         'puede_cerrar': puede_cerrar,
         'r': datos,
         'query': _query(periodo, desde, hasta, groomer),
@@ -91,15 +89,15 @@ def panel(request):
 
 
 @login_required
-@rol_requerido(*ROLES_FACTURACION)
+@modulo_requerido('facturacion', 'ganancias_peluqueria')
 @require_POST
 def cerrar_servicio(request, pk):
     """Marca una cita como Realizada o Cancelada desde Facturación."""
     cita = get_object_or_404(CitaPeluqueria, pk=pk)
     volver = f"{reverse('facturacion:panel')}?{request.POST.get('query', '')}"
 
-    if _es_groomer(request.user):
-        messages.error(request, 'Solo el administrador o el auxiliar pueden cerrar servicios.')
+    if _solo_sus_ganancias(request.user):
+        messages.error(request, 'No tienes permiso para cerrar servicios.')
         return redirect(volver)
     if cita.estado != 'Programada':
         messages.error(request, f'La cita #{cita.pk} ya estaba {cita.estado.lower()}.')
@@ -125,7 +123,7 @@ def cerrar_servicio(request, pk):
 
 
 @login_required
-@rol_requerido(*ROLES_FACTURACION)
+@modulo_requerido('facturacion', 'ganancias_peluqueria')
 def exportar_excel(request):
     periodo, desde, hasta, groomer, _ = _filtros(request)
     datos = resumen(desde, hasta, groomer=groomer)

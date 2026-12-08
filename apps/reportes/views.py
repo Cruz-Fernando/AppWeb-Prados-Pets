@@ -15,7 +15,7 @@ from django.contrib.auth.decorators import login_required
 from django.shortcuts import render
 from django.utils import timezone
 
-from apps.usuarios.permissions import rol_requerido
+from apps.usuarios.permissions import modulo_requerido
 from config.pdf import render_pdf
 
 from . import periodos, reporte, semanas
@@ -74,14 +74,14 @@ def _contexto(request):
 
 
 @login_required
-@rol_requerido("administrador")
+@modulo_requerido("reportes")
 def semanal(request):
     """Pantalla del reporte (conserva el nombre de antes de PB-20 para no romper enlaces)."""
     return render(request, "reportes/reporte.html", _contexto(request))
 
 
 @login_required
-@rol_requerido("administrador")
+@modulo_requerido("reportes")
 def semanal_pdf(request):
     contexto = _contexto(request)
     return render_pdf(request, "reportes/reporte_pdf.html", contexto, contexto["periodo"].nombre_archivo)

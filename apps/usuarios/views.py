@@ -1,14 +1,17 @@
+import json
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView
 from django.core.cache import cache
-from django.db.models import ProtectedError, Q
+from django.db.models import Count, ProtectedError, Q
 from django.shortcuts import get_object_or_404, redirect, render
 
 from .forms import RolForm, UsuarioCreacionForm, UsuarioRolForm
 from .models import Rol, Usuario
+from .modulos import PLANTILLAS_ROL, TODAS_LAS_CLAVES, modulos_agrupados
 from .notificaciones import obtener_notificaciones
-from .permissions import rol_requerido
+from .permissions import rol_requerido, tiene_modulo
 
 
 # ---------------------------------------------------------------------
@@ -70,13 +73,17 @@ class LoginSeguroView(LoginView):
 
 @login_required
 def dashboard(request):
-    # Import local: evita una importación circular entre apps al arrancar.
-    from apps.clinico.recordatorios import calcular_recordatorios
+    recordatorios_pendientes = []
+    if tiene_modulo(request.user, "recordatorios"):
+        # Import local: evita una importación circular entre apps al arrancar.
+        from apps.clinico.recordatorios import calcular_recordatorios
+
+        recordatorios_pendientes = calcular_recordatorios()["pendientes"]
 
     context = {
         "es_administrador": request.user.es_administrador,
         # PB-14: los recordatorios por avisar aparecen solos al entrar al sistema
-        "recordatorios_pendientes": calcular_recordatorios()["pendientes"],
+        "recordatorios_pendientes": recordatorios_pendientes,
     }
     return render(request, "usuarios/dashboard.html", context)
 
@@ -90,19 +97,40 @@ def notificaciones(request):
     return response
 
 
-# Roles base: el código los referencia por nombre, así que no se pueden
-# renombrar ni eliminar (se rompería el control de acceso).
-ROLES_BASE = ("administrador", "veterinario", "auxiliar", "groomer", "domiciliario")
+# El rol administrador no se puede renombrar ni eliminar para no perder
+# el acceso a la gestión del sistema. Los demás roles (veterinario, groomer,
+# auxiliar o personalizados) los crea y configura libremente el administrador.
+ROLES_PROTEGIDOS = ("administrador",)
+ROLES_BASE = ROLES_PROTEGIDOS
 
 
 def _administradores_activos(excluyendo_pk=None):
     """Usuarios activos con acceso total (superusuario o rol administrador)."""
     qs = Usuario.objects.filter(estado="activo").filter(
-        Q(is_superuser=True) | Q(id_rol__nombre_rol="administrador")
+        Q(is_superuser=True) | Q(id_rol__nombre_rol__iexact="administrador")
     )
     if excluyendo_pk is not None:
         qs = qs.exclude(pk=excluyendo_pk)
     return qs
+
+
+def _contexto_rol_form(form, modo, rol=None):
+    seleccionados = set(form["modulos"].value() or [])
+    plantillas = [
+        {"clave": clave, "nombre": nombre, "modulos_json": json.dumps(modulos)}
+        for clave, nombre, modulos in PLANTILLAS_ROL
+    ]
+    return {
+        "form": form,
+        "modo": modo,
+        "rol": rol,
+        "es_rol_admin": bool(rol and rol.es_administrador),
+        "grupos_modulos": modulos_agrupados(),
+        "seleccionados": seleccionados,
+        "total_modulos": len(TODAS_LAS_CLAVES),
+        "plantillas_rol": plantillas,
+        "todas_claves_json": json.dumps(list(TODAS_LAS_CLAVES)),
+    }
 
 
 # ---------------------------------------------------------------------
@@ -114,8 +142,12 @@ def _administradores_activos(excluyendo_pk=None):
 @login_required
 @rol_requerido("administrador")
 def roles_lista(request):
-    roles = Rol.objects.order_by("nombre_rol")
-    return render(request, "usuarios/roles_lista.html", {"roles": roles})
+    roles = Rol.objects.annotate(total_usuarios=Count("usuarios")).order_by("nombre_rol")
+    return render(
+        request,
+        "usuarios/roles_lista.html",
+        {"roles": roles, "total_modulos": len(TODAS_LAS_CLAVES)},
+    )
 
 
 @login_required
@@ -124,12 +156,12 @@ def rol_nuevo(request):
     if request.method == "POST":
         form = RolForm(request.POST)
         if form.is_valid():
-            form.save()
-            messages.success(request, "Rol creado correctamente.")
+            rol = form.save()
+            messages.success(request, f"Rol «{rol.nombre_rol}» creado correctamente.")
             return redirect("usuarios:roles_lista")
     else:
         form = RolForm()
-    return render(request, "usuarios/rol_form.html", {"form": form, "modo": "nuevo"})
+    return render(request, "usuarios/rol_form.html", _contexto_rol_form(form, "nuevo"))
 
 
 @login_required
@@ -142,20 +174,23 @@ def rol_editar(request, pk):
         form = RolForm(request.POST, instance=rol)
         if form.is_valid():
             nuevo_nombre = form.cleaned_data["nombre_rol"]
-            if nombre_original in ROLES_BASE and nuevo_nombre != nombre_original:
+            if (
+                nombre_original.strip().lower() in ROLES_PROTEGIDOS
+                and nuevo_nombre.strip().lower() != nombre_original.strip().lower()
+            ):
                 form.add_error(
                     "nombre_rol",
-                    f"El rol base '{nombre_original}' no se puede renombrar: "
-                    "el sistema depende de ese nombre para los permisos.",
+                    f"El rol '{nombre_original}' no se puede renombrar: "
+                    "el sistema depende de ese nombre para administrar la clínica.",
                 )
             else:
                 form.save()
-                messages.success(request, "Rol actualizado correctamente.")
+                messages.success(request, "Rol y permisos actualizados correctamente.")
                 return redirect("usuarios:roles_lista")
     else:
         form = RolForm(instance=rol)
     return render(
-        request, "usuarios/rol_form.html", {"form": form, "modo": "editar", "rol": rol}
+        request, "usuarios/rol_form.html", _contexto_rol_form(form, "editar", rol=rol)
     )
 
 
@@ -163,10 +198,10 @@ def rol_editar(request, pk):
 @rol_requerido("administrador")
 def rol_eliminar(request, pk):
     rol = get_object_or_404(Rol, pk=pk)
-    if rol.nombre_rol in ROLES_BASE:
+    if rol.nombre_rol.strip().lower() in ROLES_PROTEGIDOS:
         messages.error(
             request,
-            f"El rol base '{rol.nombre_rol}' no se puede eliminar: el sistema depende de él.",
+            f"El rol '{rol.nombre_rol}' no se puede eliminar: el sistema depende de él.",
         )
         return redirect("usuarios:roles_lista")
     if request.method == "POST":
@@ -215,7 +250,7 @@ def usuario_editar(request, pk):
         if form.is_valid():
             nuevo_rol = form.cleaned_data["id_rol"]
             nuevo_estado = form.cleaned_data["estado"]
-            seguira_siendo_admin = usuario.is_superuser or nuevo_rol.nombre_rol == "administrador"
+            seguira_siendo_admin = usuario.is_superuser or nuevo_rol.es_administrador
             sigue_activo = nuevo_estado == "activo"
 
             if usuario == request.user and not (seguira_siendo_admin and sigue_activo):
