@@ -1,5 +1,7 @@
 import json
+import time
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView
@@ -7,6 +9,9 @@ from django.core.cache import cache
 from django.db.models import Count, ProtectedError, Q
 from django.shortcuts import get_object_or_404, redirect, render
 
+from config.middleware import SESION_ULTIMA_ACTIVIDAD
+
+from .avatares import CLAVE_SESION_AVATAR, COOKIE_ULTIMO_AVATAR, elegir_avatar_nuevo
 from .forms import RolForm, UsuarioCreacionForm, UsuarioRolForm
 from .models import Rol, Usuario
 from .modulos import PLANTILLAS_ROL, TODAS_LAS_CLAVES, modulos_agrupados
@@ -68,7 +73,23 @@ class LoginSeguroView(LoginView):
 
     def form_valid(self, form):
         cache.delete(self._clave(self.request))
-        return super().form_valid(form)
+        avatar_anterior = (
+            self.request.COOKIES.get(COOKIE_ULTIMO_AVATAR)
+            or self.request.session.get(CLAVE_SESION_AVATAR)
+        )
+        response = super().form_valid(form)
+        nuevo_avatar = elegir_avatar_nuevo(avatar_anterior)
+        limite = getattr(settings, "SESSION_INACTIVITY_SECONDS", 3600)
+        self.request.session[CLAVE_SESION_AVATAR] = nuevo_avatar
+        self.request.session[SESION_ULTIMA_ACTIVIDAD] = time.time()
+        self.request.session.set_expiry(limite)
+        response.set_cookie(
+            COOKIE_ULTIMO_AVATAR,
+            nuevo_avatar,
+            max_age=60 * 60 * 24 * 30,
+            samesite="Lax",
+        )
+        return response
 
 
 @login_required

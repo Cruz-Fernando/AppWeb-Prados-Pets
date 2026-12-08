@@ -1,9 +1,15 @@
+import time
+
+from django.conf import settings
 from django.core.cache import cache
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
+from config.middleware import SESION_ULTIMA_ACTIVIDAD
+
+from .avatares import AVATAR_POR_CLAVE, CLAVE_SESION_AVATAR
 from .models import Rol, Usuario
 
 
@@ -134,3 +140,83 @@ class ComandoUsuariosPruebaTests(TestCase):
         with self.assertRaises(CommandError):
             call_command("crear_usuarios_prueba")
         self.assertFalse(Usuario.objects.filter(username="administrador").exists())
+
+
+class SesionInactividadTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.usuario = _usuario("carlos_inactivo", "auxiliar", nombre_completo="Carlos Andrés Gómez")
+        self.client.post("/login/", {"username": "carlos_inactivo", "password": "Clave-segura-123"})
+
+    def test_sesion_configurada_a_una_hora(self):
+        self.assertEqual(settings.SESSION_INACTIVITY_SECONDS, 3600)
+        self.assertEqual(settings.SESSION_COOKIE_AGE, 3600)
+
+    def test_sesion_sigue_activa_antes_de_una_hora(self):
+        sesion = self.client.session
+        sesion[SESION_ULTIMA_ACTIVIDAD] = time.time() - (59 * 60)
+        sesion.save()
+
+        r = self.client.get("/panel/")
+        self.assertEqual(r.status_code, 200)
+
+    def test_sesion_vence_tras_una_hora_de_inactividad_y_redirige_al_login(self):
+        sesion = self.client.session
+        sesion[SESION_ULTIMA_ACTIVIDAD] = time.time() - 3601
+        sesion.save()
+
+        r = self.client.get("/panel/", follow=True)
+        self.assertRedirects(r, "/login/?next=/panel/")
+        self.assertNotIn("_auth_user_id", self.client.session)
+        self.assertContains(r, "1 hora de inactividad")
+
+    def test_peticion_ajax_con_sesion_vencida_recibe_401(self):
+        sesion = self.client.session
+        sesion[SESION_ULTIMA_ACTIVIDAD] = time.time() - 3605
+        sesion.save()
+
+        r = self.client.get("/notificaciones/", headers={"Sec-Fetch-Mode": "cors"})
+        self.assertEqual(r.status_code, 401)
+        self.assertIn("inactividad", r.json()["error"])
+
+    def test_notificaciones_no_renuevan_la_ultima_actividad(self):
+        marca = time.time() - 300
+        sesion = self.client.session
+        sesion[SESION_ULTIMA_ACTIVIDAD] = marca
+        sesion.save()
+
+        r = self.client.get("/notificaciones/")
+        self.assertEqual(r.status_code, 200)
+        self.assertAlmostEqual(self.client.session[SESION_ULTIMA_ACTIVIDAD], marca, delta=1)
+
+
+class AvatarMascotaSesionTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.usuario = _usuario(
+            "laura_perfil",
+            "veterinario",
+            nombre_completo="Laura Sofía Martínez Pérez",
+        )
+
+    def test_avatar_cambia_en_cada_inicio_de_sesion_y_muestra_nombre_y_rol(self):
+        r1 = self.client.post("/login/", {"username": "laura_perfil", "password": "Clave-segura-123"})
+        self.assertEqual(r1.status_code, 302)
+        avatar_1 = self.client.session.get(CLAVE_SESION_AVATAR)
+        self.assertIn(avatar_1, AVATAR_POR_CLAVE)
+
+        # Dentro de la misma sesión el avatar se mantiene y se muestra nombre completo + rol
+        panel = self.client.get("/panel/")
+        self.assertEqual(panel.status_code, 200)
+        self.assertContains(panel, f"pet-avatar--{avatar_1}")
+        self.assertContains(panel, "Laura Sofía Martínez Pérez")
+        self.assertContains(panel, "Veterinario")
+        self.assertEqual(self.client.session.get(CLAVE_SESION_AVATAR), avatar_1)
+
+        # Al cerrar e iniciar sesión de nuevo, el avatar cambia por otra mascota
+        self.client.post("/logout/")
+        r2 = self.client.post("/login/", {"username": "laura_perfil", "password": "Clave-segura-123"})
+        self.assertEqual(r2.status_code, 302)
+        avatar_2 = self.client.session.get(CLAVE_SESION_AVATAR)
+        self.assertIn(avatar_2, AVATAR_POR_CLAVE)
+        self.assertNotEqual(avatar_2, avatar_1)

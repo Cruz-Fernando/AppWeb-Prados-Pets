@@ -1,5 +1,5 @@
 {% load static %}
-<aside class="sidebar" id="sidebar">
+<aside class="sidebar" id="sidebar" data-sesion-limite="{{ sesion_inactividad_segundos|default:3600 }}">
   <!-- Marca -->
   <div class="sidebar__brand">
     <div class="sidebar__brand-logo">
@@ -250,13 +250,15 @@
     {% endif %}
   </nav>
 
-  <!-- User footer -->
+  <!-- Perfil de usuario con avatar animado de mascota -->
   <div class="sidebar__footer">
     <div class="sidebar__user-avatar">
-      {{ user.nombre_completo|default:user.username|slice:":1"|upper }}
+      {% include "usuarios/_avatar_mascota.html" %}
     </div>
     <div class="sidebar__user-info">
-      <span class="sidebar__user-name">{{ user.nombre_completo|default:user.username }}</span>
+      <span class="sidebar__user-name" title="{{ user.nombre_completo|default:user.username }}">
+        {{ user.nombre_completo|default:user.username }}
+      </span>
       {% if user.id_rol %}
       <span class="sidebar__user-role">{{ user.id_rol|stringformat:"s"|capfirst }}</span>
       {% endif %}
@@ -264,7 +266,7 @@
     <form method="post" action="{% url 'usuarios:logout' %}" class="sidebar__logout-form">
       {% csrf_token %}
       <button type="submit" class="sidebar__logout-btn" title="Cerrar sesión" aria-label="Cerrar sesión">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
           <polyline points="16 17 21 12 16 7"/>
           <line x1="21" y1="12" x2="9" y2="12"/>

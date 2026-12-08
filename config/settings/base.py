@@ -60,6 +60,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "apps.usuarios.context_processors.sesion_y_avatar",
             ],
         },
     },
@@ -137,3 +138,8 @@ AUTH_USER_MODEL = "usuarios.Usuario"
 LOGIN_URL = "usuarios:login"
 LOGIN_REDIRECT_URL = "usuarios:dashboard"
 LOGOUT_REDIRECT_URL = "usuarios:login"
+
+# Sesión: expira tras 1 hora (3600 s) de inactividad.
+SESSION_INACTIVITY_SECONDS = 60 * 60
+SESSION_COOKIE_AGE = SESSION_INACTIVITY_SECONDS
+SESSION_EXPIRE_AT_BROWSER_CLOSE = False

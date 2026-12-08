@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 {% block title %}Iniciar sesión · Prados Pets{% endblock %}
-{% block head_extra %}<link rel="stylesheet" href="{% static 'css/acceso.css' %}?v=1.0">{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{% static 'css/acceso.css' %}?v=1.1">{% endblock %}
 {% block body %}
 <div class="acceso">
   <!-- Columna de marca: el mismo morado del menú que aparece al entrar -->
@@ -20,6 +20,12 @@
     <div class="acceso__caja">
       <h1 class="acceso__titulo">Iniciar sesión</h1>
       <p class="acceso__ayuda">Entra con el usuario que te dio el administrador de la clínica.</p>
+
+      {% if messages %}
+        {% for message in messages %}
+          <p class="acceso__aviso" role="status">{{ message }}</p>
+        {% endfor %}
+      {% endif %}
 
       {% if bloqueado %}
         <p class="acceso__error" role="alert">Demasiados intentos fallidos. Espera 15 minutos antes de volver a intentarlo.</p>

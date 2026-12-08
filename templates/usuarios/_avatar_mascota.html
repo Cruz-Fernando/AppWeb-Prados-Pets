@@ -1,0 +1,138 @@
+{# Avatar animado de mascota (cambia en cada inicio de sesión) #}
+{% with clave=avatar_mascota.clave|default:"perro" %}
+<span class="pet-avatar pet-avatar--{{ clave }}"
+      style="background: {{ avatar_mascota.fondo|default:'linear-gradient(145deg, #FDE68A, #F59E0B)' }};"
+      title="{{ avatar_mascota.nombre|default:'Perrito' }} · cambia en cada inicio de sesión"
+      aria-hidden="true">
+  {% if clave == "gato" %}
+  <svg class="pet-svg" viewBox="0 0 64 64" fill="none">
+    <g class="pet-head">
+      <path class="pet-ear-l" d="M16 30 L12 12 L27 21 Z" fill="#F97316"/>
+      <path class="pet-ear-l" d="M17 27 L15 16 L24 22 Z" fill="#FDA4AF"/>
+      <path class="pet-ear-r" d="M48 30 L52 12 L37 21 Z" fill="#F97316"/>
+      <path class="pet-ear-r" d="M47 27 L49 16 L40 22 Z" fill="#FDA4AF"/>
+      <ellipse cx="32" cy="36" rx="19" ry="17" fill="#FB923C"/>
+      <path d="M29 20 L32 25 L35 20" stroke="#C2410C" stroke-width="2.2" stroke-linecap="round"/>
+      <g class="pet-eyes">
+        <circle class="pet-eye" cx="24.5" cy="34" r="3.2" fill="#1F1530"/>
+        <circle cx="25.5" cy="32.9" r="1.1" fill="#fff"/>
+        <circle class="pet-eye" cx="39.5" cy="34" r="3.2" fill="#1F1530"/>
+        <circle cx="40.5" cy="32.9" r="1.1" fill="#fff"/>
+      </g>
+      <ellipse cx="20" cy="40" rx="3.2" ry="1.8" fill="#FDA4AF" opacity=".75"/>
+      <ellipse cx="44" cy="40" rx="3.2" ry="1.8" fill="#FDA4AF" opacity=".75"/>
+      <path d="M29.5 38.5 L34.5 38.5 L32 41.3 Z" fill="#EC4899"/>
+      <path d="M32 41.3 Q29.5 44.5 27 43 M32 41.3 Q34.5 44.5 37 43" stroke="#1F1530" stroke-width="1.8" stroke-linecap="round"/>
+      <g class="pet-whiskers" stroke="#7C2D12" stroke-width="1.5" stroke-linecap="round">
+        <line x1="9" y1="36" x2="18" y2="37.5"/><line x1="9" y1="41" x2="18" y2="40.5"/>
+        <line x1="55" y1="36" x2="46" y2="37.5"/><line x1="55" y1="41" x2="46" y2="40.5"/>
+      </g>
+    </g>
+  </svg>
+  {% elif clave == "ave" %}
+  <svg class="pet-svg" viewBox="0 0 64 64" fill="none">
+    <g class="pet-head">
+      <path class="pet-crest" d="M28 16 Q31 7 36 12 Q39 8 41 16" fill="#FACC15" stroke="#EA580C" stroke-width="1.4" stroke-linejoin="round"/>
+      <ellipse cx="32" cy="38" rx="17" ry="18" fill="#22C55E"/>
+      <ellipse cx="32" cy="44" rx="11" ry="11" fill="#DCFCE7"/>
+      <path class="pet-wing-l" d="M16 34 Q8 42 15 51 Q21 47 21 38 Z" fill="#16A34A"/>
+      <path class="pet-wing-r" d="M48 34 Q56 42 49 51 Q43 47 43 38 Z" fill="#16A34A"/>
+      <circle cx="24" cy="31" r="5.5" fill="#fff"/>
+      <circle cx="40" cy="31" r="5.5" fill="#fff"/>
+      <g class="pet-eyes">
+        <circle class="pet-eye" cx="25" cy="31" r="2.8" fill="#1F1530"/>
+        <circle cx="25.8" cy="30" r="1" fill="#fff"/>
+        <circle class="pet-eye" cx="39" cy="31" r="2.8" fill="#1F1530"/>
+        <circle cx="39.8" cy="30" r="1" fill="#fff"/>
+      </g>
+      <circle cx="19" cy="37" r="2.5" fill="#FB7185" opacity=".8"/>
+      <circle cx="45" cy="37" r="2.5" fill="#FB7185" opacity=".8"/>
+      <path d="M27.5 36.5 Q32 33 36.5 36.5 Q32 45 27.5 36.5 Z" fill="#F59E0B" stroke="#D97706" stroke-width="1.2"/>
+    </g>
+  </svg>
+  {% elif clave == "conejo" %}
+  <svg class="pet-svg" viewBox="0 0 64 64" fill="none">
+    <g class="pet-head">
+      <g class="pet-ear-l">
+        <ellipse cx="23" cy="18" rx="5.5" ry="13" transform="rotate(-10 23 18)" fill="#F8FAFC"/>
+        <ellipse cx="23" cy="19" rx="2.8" ry="8.5" transform="rotate(-10 23 19)" fill="#F9A8D4"/>
+      </g>
+      <g class="pet-ear-r">
+        <ellipse cx="41" cy="18" rx="5.5" ry="13" transform="rotate(10 41 18)" fill="#F8FAFC"/>
+        <ellipse cx="41" cy="19" rx="2.8" ry="8.5" transform="rotate(10 41 19)" fill="#F9A8D4"/>
+      </g>
+      <ellipse cx="32" cy="40" rx="18" ry="15.5" fill="#FFFFFF"/>
+      <g class="pet-eyes">
+        <circle class="pet-eye" cx="25" cy="38" r="3" fill="#1F1530"/>
+        <circle cx="25.9" cy="37" r="1.1" fill="#fff"/>
+        <circle class="pet-eye" cx="39" cy="38" r="3" fill="#1F1530"/>
+        <circle cx="39.9" cy="37" r="1.1" fill="#fff"/>
+      </g>
+      <ellipse cx="19.5" cy="43" rx="3.2" ry="2" fill="#FBCFE8"/>
+      <ellipse cx="44.5" cy="43" rx="3.2" ry="2" fill="#FBCFE8"/>
+      <ellipse class="pet-nose" cx="32" cy="42.5" rx="2.6" ry="1.8" fill="#F472B6"/>
+      <path d="M32 44.3 Q29.5 47 27.5 46 M32 44.3 Q34.5 47 36.5 46" stroke="#1F1530" stroke-width="1.7" stroke-linecap="round"/>
+    </g>
+  </svg>
+  {% elif clave == "hamster" %}
+  <svg class="pet-svg" viewBox="0 0 64 64" fill="none">
+    <g class="pet-head">
+      <circle class="pet-ear-l" cx="17" cy="22" r="7" fill="#D97706"/>
+      <circle class="pet-ear-l" cx="17" cy="22" r="4" fill="#FDBA74"/>
+      <circle class="pet-ear-r" cx="47" cy="22" r="7" fill="#D97706"/>
+      <circle class="pet-ear-r" cx="47" cy="22" r="4" fill="#FDBA74"/>
+      <ellipse cx="32" cy="37" rx="20" ry="18" fill="#F59E0B"/>
+      <ellipse cx="32" cy="42" rx="14" ry="12" fill="#FEF3C7"/>
+      <g class="pet-eyes">
+        <circle class="pet-eye" cx="24" cy="34" r="3.1" fill="#1F1530"/>
+        <circle cx="25" cy="33" r="1.1" fill="#fff"/>
+        <circle class="pet-eye" cx="40" cy="34" r="3.1" fill="#1F1530"/>
+        <circle cx="41" cy="33" r="1.1" fill="#fff"/>
+      </g>
+      <circle class="pet-cheek" cx="19" cy="41" r="4" fill="#FDA4AF" opacity=".75"/>
+      <circle class="pet-cheek" cx="45" cy="41" r="4" fill="#FDA4AF" opacity=".75"/>
+      <ellipse cx="32" cy="39" rx="2.5" ry="1.8" fill="#EC4899"/>
+      <path d="M32 40.8 Q30 43.5 28 42.5 M32 40.8 Q34 43.5 36 42.5" stroke="#1F1530" stroke-width="1.7" stroke-linecap="round"/>
+    </g>
+  </svg>
+  {% elif clave == "tortuga" %}
+  <svg class="pet-svg" viewBox="0 0 64 64" fill="none">
+    <g class="pet-head">
+      <ellipse cx="32" cy="48" rx="19" ry="11" fill="#047857"/>
+      <path d="M18 47 Q32 37 46 47" stroke="#34D399" stroke-width="2" fill="none" opacity=".7"/>
+      <circle cx="32" cy="29" r="14.5" fill="#4ADE80"/>
+      <g class="pet-eyes">
+        <circle class="pet-eye" cx="26" cy="27.5" r="3" fill="#1F1530"/>
+        <circle cx="27" cy="26.5" r="1.1" fill="#fff"/>
+        <circle class="pet-eye" cx="38" cy="27.5" r="3" fill="#1F1530"/>
+        <circle cx="39" cy="26.5" r="1.1" fill="#fff"/>
+      </g>
+      <ellipse cx="22" cy="32.5" rx="2.6" ry="1.5" fill="#FDA4AF" opacity=".8"/>
+      <ellipse cx="42" cy="32.5" rx="2.6" ry="1.5" fill="#FDA4AF" opacity=".8"/>
+      <path d="M27.5 34 Q32 37.5 36.5 34" stroke="#065F46" stroke-width="2" stroke-linecap="round"/>
+    </g>
+  </svg>
+  {% else %}
+  {# Perro (por defecto) #}
+  <svg class="pet-svg" viewBox="0 0 64 64" fill="none">
+    <g class="pet-head">
+      <ellipse class="pet-ear-l" cx="15" cy="34" rx="7" ry="13" transform="rotate(14 15 34)" fill="#92400E"/>
+      <ellipse class="pet-ear-r" cx="49" cy="34" rx="7" ry="13" transform="rotate(-14 49 34)" fill="#92400E"/>
+      <ellipse cx="32" cy="35" rx="18" ry="17" fill="#D97706"/>
+      <ellipse cx="32" cy="41" rx="11.5" ry="9.5" fill="#FEF3C7"/>
+      <circle cx="23.5" cy="31" r="4.5" fill="#92400E" opacity=".35"/>
+      <g class="pet-eyes">
+        <circle class="pet-eye" cx="24" cy="31.5" r="3.1" fill="#1F1530"/>
+        <circle cx="25" cy="30.5" r="1.1" fill="#fff"/>
+        <circle class="pet-eye" cx="40" cy="31.5" r="3.1" fill="#1F1530"/>
+        <circle cx="41" cy="30.5" r="1.1" fill="#fff"/>
+      </g>
+      <ellipse cx="32" cy="38" rx="4.2" ry="3" fill="#1F1530"/>
+      <ellipse cx="31" cy="37.2" rx="1.2" ry="0.7" fill="#fff" opacity=".6"/>
+      <path class="pet-tongue" d="M29.5 43.5 Q32 50 34.5 43.5 Z" fill="#FB7185"/>
+      <path d="M32 41 Q29 44.5 26.5 43 M32 41 Q35 44.5 37.5 43" stroke="#1F1530" stroke-width="1.8" stroke-linecap="round"/>
+    </g>
+  </svg>
+  {% endif %}
+</span>
+{% endwith %}
