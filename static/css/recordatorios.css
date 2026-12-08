@@ -71,6 +71,8 @@
 }
 .rec-tipo--vacunacion { color: var(--c-celeste-2); background: rgba(56, 189, 248, .14); }
 .rec-tipo--bano { color: var(--c-lavanda); background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.rec-tipo--personalizado { color: var(--c-verde-3); background: rgba(34, 197, 94, .16); }
+.rec-aviso__obs { margin: 6px 0 0; font-size: 13px; color: var(--text-muted); line-height: 1.4; }
 .rec-servicio { display: block; margin-top: 3px; font-size: 11.5px; color: var(--text-dim); }
 
 /* ---------- Barra de filtros ---------- */

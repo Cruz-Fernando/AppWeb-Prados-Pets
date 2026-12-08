@@ -93,7 +93,7 @@
           <li class="aviso{% if r.estado == 'atrasado' %} aviso--atrasado{% endif %}">
             <div class="aviso__quien">
               <strong class="aviso__mascota">{{ r.mascota.nombre }}</strong>
-              <span class="aviso__dueno">{{ r.mascota.id_dueno.nombre_completo }}</span>
+              <span class="aviso__dueno">{{ r.mascota.id_dueno.nombre_completo }}{% if r.observacion %} · {{ r.observacion|truncatechars:70 }}{% endif %}</span>
             </div>
             <span class="aviso__tipo">
               {% if r.tipo_clave == 'vacunacion' %}

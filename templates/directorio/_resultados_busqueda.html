@@ -65,7 +65,18 @@
         {% for m in mascotas %}
         <tr>
           <td data-label="Nombre">
-            <span class="bq-name"><span class="bq-avatar bq-avatar--pet">{{ m.nombre|slice:":1"|upper }}</span>{{ m.nombre }}</span>
+            <div class="bq-pet-cell">
+              <span class="bq-name"><span class="bq-avatar bq-avatar--pet">{{ m.nombre|slice:":1"|upper }}</span>{{ m.nombre }}</span>
+              {% if m.recordatorios_activos %}
+              <div class="bq-rec-list">
+                {% for rec in m.recordatorios_activos %}
+                <span class="bq-rec-chip" title="{{ rec.observacion }}">
+                  <strong>{{ rec.get_periodicidad_dias_display }}</strong> · desde {{ rec.fecha_inicio|date:"d/m/Y" }} · {{ rec.observacion|truncatechars:45 }}
+                </span>
+                {% endfor %}
+              </div>
+              {% endif %}
+            </div>
           </td>
           <td data-label="Especie"><span class="bq-tag">{{ m.get_especie_display }}</span></td>
           <td data-label="Dueño">{{ m.id_dueno.nombre_completo }}</td>
@@ -74,6 +85,22 @@
             <span class="bq-row-actions">
               <a href="{% url 'editar_mascota' m.id_mascota %}" class="btn btn--ghost btn--sm">Editar</a>
               <a href="{% url 'clinico:historial_clinico' m.id_mascota %}" class="btn btn--primary btn--sm">Historia clínica</a>
+              <button type="button"
+                      class="btn btn--rec-add btn--sm"
+                      data-abrir-add-rec
+                      data-mascota-id="{{ m.id_mascota }}"
+                      data-mascota-nombre="{{ m.nombre }}"
+                      data-url="{% url 'agregar_recordatorio_mascota' m.id_mascota %}">
+                Añadir recordatorio
+              </button>
+              <button type="button"
+                      class="btn btn--rec-del btn--sm"
+                      data-abrir-del-rec
+                      data-mascota-id="{{ m.id_mascota }}"
+                      data-mascota-nombre="{{ m.nombre }}"
+                      data-url="{% url 'quitar_recordatorios_mascota' m.id_mascota %}">
+                Quitar recordatorios{% if m.recordatorios_activos %} ({{ m.recordatorios_activos|length }}){% endif %}
+              </button>
             </span>
           </td>
         </tr>

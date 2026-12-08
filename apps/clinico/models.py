@@ -382,9 +382,10 @@ class AvisoRecordatorio(models.Model):
     TIPO_CHOICES = [
         ('vacunacion', 'Vacunación'),
         ('bano', 'Baño'),
+        ('personalizado', 'Personalizado'),
     ]
 
-    tipo = models.CharField(max_length=12, choices=TIPO_CHOICES)
+    tipo = models.CharField(max_length=20, choices=TIPO_CHOICES)
     # Cita (vacunación) o CitaPeluqueria (baño), según `tipo`.
     cita_id = models.PositiveIntegerField()
     fecha_recordatorio = models.DateField()
@@ -429,3 +430,50 @@ class RecetaItem(models.Model):
 
     def __str__(self):
         return f"{self.producto.nombre} · {self.dosis} · {self.frecuencia} · {self.duracion}"
+
+
+class RecordatorioMascota(models.Model):
+    """Recordatorio periódico personalizado para una mascota (creado desde Directorio › Buscar)."""
+
+    PERIODICIDAD_CHOICES = [
+        (1, 'Cada día'),
+        (7, 'Cada 7 días'),
+        (15, 'Cada 15 días'),
+        (30, 'Cada mes'),
+    ]
+
+    mascota = models.ForeignKey(
+        Mascota,
+        on_delete=models.CASCADE,
+        related_name='recordatorios_personalizados',
+    )
+    periodicidad_dias = models.PositiveSmallIntegerField(
+        choices=PERIODICIDAD_CHOICES,
+        default=7,
+        verbose_name='Periodicidad',
+    )
+    fecha_inicio = models.DateField(
+        default=timezone.localdate,
+        verbose_name='Fecha de comienzo',
+    )
+    observacion = models.TextField(
+        verbose_name='Observación',
+        help_text='Motivo e información del recordatorio.',
+    )
+    activo = models.BooleanField(default=True, db_index=True)
+    creado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='recordatorios_creados',
+    )
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-creado_en', '-pk']
+        verbose_name = 'Recordatorio personalizado'
+        verbose_name_plural = 'Recordatorios personalizados'
+
+    def __str__(self):
+        return f"{self.mascota.nombre} · {self.get_periodicidad_dias_display()} · {self.observacion[:40]}"

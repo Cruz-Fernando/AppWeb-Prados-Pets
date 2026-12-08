@@ -34,6 +34,16 @@ def tiene_rol(usuario, *roles_permitidos):
     return obtener_rol(usuario) in permitidos
 
 
+def es_admin_principal(usuario):
+    """True solo para el administrador principal (OmarPradosPets / superusuario)."""
+    if not getattr(usuario, "is_authenticated", False):
+        return False
+    return bool(
+        usuario.is_superuser
+        or (getattr(usuario, "username", "") or "").strip().lower() == "omarpradospets"
+    )
+
+
 def tiene_modulo(usuario, *modulos_permitidos):
     """True si el usuario es administrador/superusuario o su rol tiene alguno de los módulos."""
     if not getattr(usuario, "is_authenticated", False):

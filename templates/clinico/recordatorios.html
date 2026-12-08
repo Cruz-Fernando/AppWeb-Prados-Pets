@@ -2,7 +2,7 @@
 {% load static %}
 {% block title %}Recordatorios · Prados Pets{% endblock %}
 {% block body %}
-<link rel="stylesheet" href="{% static 'css/recordatorios.css' %}?v=1-tema">
+<link rel="stylesheet" href="{% static 'css/recordatorios.css' %}?v=2-rec">
 <div class="app-shell">
   {% include "usuarios/_sidebar.html" %}
   <div class="app-main">
@@ -61,6 +61,9 @@
             </div>
             <p class="rec-aviso__mascota">{{ r.mascota.nombre }}</p>
             <p class="rec-aviso__dueno">{{ r.mascota.id_dueno.nombre_completo }} · {{ r.mascota.id_dueno.telefono|default:"sin teléfono" }}</p>
+            {% if r.observacion %}
+            <p class="rec-aviso__obs">{{ r.observacion }}</p>
+            {% endif %}
             <div class="rec-aviso__acciones">
               {% if r.whatsapp %}
               <a class="rec-btn rec-btn--wa" href="{{ r.whatsapp }}" target="_blank" rel="noopener" data-sin-carga>
@@ -115,6 +118,7 @@
             <button type="button" class="rec-filtro is-activo" data-filtro="todos" aria-pressed="true">Todos</button>
             <button type="button" class="rec-filtro" data-filtro="vacunacion" aria-pressed="false">Vacunación <small>{{ vacunas_programadas|length }}</small></button>
             <button type="button" class="rec-filtro" data-filtro="bano" aria-pressed="false">Baño <small>{{ banos_programados|length }}</small></button>
+            <button type="button" class="rec-filtro" data-filtro="personalizado" aria-pressed="false">Personalizados <small>{{ personalizados_programados|length }}</small></button>
             <button type="button" class="rec-filtro" data-filtro="semana" aria-pressed="false">Próximos 7 días</button>
           </div>
           <div class="rec-buscar">
@@ -141,7 +145,7 @@
                   <a href="tel:{{ recordatorio.mascota.id_dueno.telefono }}" data-sin-carga>{{ recordatorio.mascota.id_dueno.telefono }}</a>
                   {% if recordatorio.whatsapp %}<a href="{{ recordatorio.whatsapp }}" target="_blank" rel="noopener" class="rec-wa-mini" title="Escribir por WhatsApp" aria-label="Escribir por WhatsApp a {{ recordatorio.mascota.id_dueno.nombre_completo }}" data-sin-carga>WA</a>{% endif %}
                 </td>
-                <td><span class="rec-tipo rec-tipo--{{ recordatorio.tipo_clave }}">{{ recordatorio.tipo }}</span>{% if recordatorio.tipo_clave == 'bano' %}<small class="rec-servicio">{{ recordatorio.servicio }}</small>{% endif %}</td>
+                <td><span class="rec-tipo rec-tipo--{{ recordatorio.tipo_clave }}">{{ recordatorio.tipo }}</span>{% if recordatorio.tipo_clave == 'bano' or recordatorio.tipo_clave == 'personalizado' %}<small class="rec-servicio">{{ recordatorio.servicio }}</small>{% endif %}</td>
                 <td class="rec-col-fecha">
                   {{ recordatorio.fecha_recordatorio|date:"d/m/Y" }}
                   <small class="rec-cuando rec-cuando--{{ recordatorio.estado }}">{% if recordatorio.estado == 'atrasado' %}Sin avisar · {{ recordatorio.cuando_aviso|lower }}{% else %}{{ recordatorio.cuando }}{% endif %}</small>

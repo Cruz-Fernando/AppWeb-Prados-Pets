@@ -1,5 +1,6 @@
 from django import forms
 from django.contrib.auth.forms import UserCreationForm
+from django.contrib.auth.password_validation import validate_password
 
 from .models import Rol, Usuario
 from .modulos import CHOICES_MODULOS, TODAS_LAS_CLAVES, normalizar_modulos
@@ -62,8 +63,8 @@ class RolForm(forms.ModelForm):
 
 class UsuarioRolForm(forms.ModelForm):
     """
-    Formulario reducido a propósito (HU02): un administrador asigna el rol
-    y controla si el usuario está activo.
+    Edición de usuario: rol, estado y (solo para el administrador principal Omar)
+    cambio opcional de contraseña.
     """
 
     estado = forms.ChoiceField(
@@ -83,10 +84,58 @@ class UsuarioRolForm(forms.ModelForm):
             "id_rol": "Rol",
         }
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, puede_cambiar_clave=False, **kwargs):
+        self.puede_cambiar_clave = bool(puede_cambiar_clave)
         super().__init__(*args, **kwargs)
         self.fields["id_rol"].queryset = Rol.objects.order_by("nombre_rol")
         self.fields["id_rol"].empty_label = "Selecciona un rol"
+        if self.puede_cambiar_clave:
+            self.fields["nueva_password1"] = forms.CharField(
+                required=False,
+                label="Nueva contraseña",
+                widget=forms.PasswordInput(
+                    attrs={
+                        "class": "app-input",
+                        "autocomplete": "new-password",
+                        "placeholder": "Déjalo vacío para mantener la actual",
+                    }
+                ),
+            )
+            self.fields["nueva_password2"] = forms.CharField(
+                required=False,
+                label="Confirmar nueva contraseña",
+                widget=forms.PasswordInput(
+                    attrs={
+                        "class": "app-input",
+                        "autocomplete": "new-password",
+                        "placeholder": "Repite la nueva contraseña",
+                    }
+                ),
+            )
+
+    def clean(self):
+        cleaned = super().clean()
+        if not self.puede_cambiar_clave:
+            return cleaned
+        p1 = cleaned.get("nueva_password1") or ""
+        p2 = cleaned.get("nueva_password2") or ""
+        if p1 or p2:
+            if p1 != p2:
+                self.add_error("nueva_password2", "Las contraseñas no coinciden.")
+            else:
+                validate_password(p1, self.instance)
+        return cleaned
+
+    def save(self, commit=True):
+        usuario = super().save(commit=False)
+        if self.puede_cambiar_clave:
+            nueva = self.cleaned_data.get("nueva_password1") or ""
+            if nueva:
+                usuario.set_password(nueva)
+                usuario.guardar_clave_visible(nueva)
+        if commit:
+            usuario.save()
+        return usuario
 
 
 class UsuarioCreacionForm(UserCreationForm):
@@ -115,3 +164,12 @@ class UsuarioCreacionForm(UserCreationForm):
         self.fields["id_rol"].empty_label = "Selecciona un rol"
         for field in self.fields.values():
             field.widget.attrs.setdefault("class", "app-input")
+
+    def save(self, commit=True):
+        usuario = super().save(commit=False)
+        clave = self.cleaned_data.get("password1") or ""
+        if clave:
+            usuario.guardar_clave_visible(clave)
+        if commit:
+            usuario.save()
+        return usuario

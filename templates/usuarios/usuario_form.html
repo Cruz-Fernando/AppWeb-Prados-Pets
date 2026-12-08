@@ -28,6 +28,9 @@
     {% if form.errors %}
       <p class="auth-form__error">Revisa los datos del formulario.</p>
     {% endif %}
+    {% if form.non_field_errors %}
+      <p class="app-form__field-error">{{ form.non_field_errors|striptags }}</p>
+    {% endif %}
 
     <form method="post" class="app-form">
       {% csrf_token %}
@@ -42,6 +45,32 @@
       {{ form.estado }}
       <p class="app-form__hint">{{ form.estado.help_text }}</p>
 
+      {% if puede_cambiar_clave %}
+      <section class="usr-clave-caja" aria-labelledby="titulo-clave-usr">
+        <h2 id="titulo-clave-usr">Contraseña de acceso</h2>
+        <div class="usr-clave-actual">
+          <span>Contraseña actual:</span>
+          {% if clave_actual_visible %}
+            <span class="usr-clave-wrap">
+              <code class="usr-clave-texto" data-clave="{{ clave_actual_visible }}">••••••••</code>
+              <button type="button" class="usr-clave-btn" data-toggle-clave>Ver</button>
+            </span>
+          {% else %}
+            <span class="usr-clave-nota">Sin registrar (asigna una nueva abajo para poder consultarla)</span>
+          {% endif %}
+        </div>
+
+        <label for="{{ form.nueva_password1.id_for_label }}">Nueva contraseña</label>
+        {{ form.nueva_password1 }}
+        {% if form.nueva_password1.errors %}<p class="app-form__field-error">{{ form.nueva_password1.errors|striptags }}</p>{% endif %}
+
+        <label for="{{ form.nueva_password2.id_for_label }}">Confirmar nueva contraseña</label>
+        {{ form.nueva_password2 }}
+        {% if form.nueva_password2.errors %}<p class="app-form__field-error">{{ form.nueva_password2.errors|striptags }}</p>{% endif %}
+        <p class="app-form__hint">Solo visible para el administrador principal. Déjalo vacío si no deseas cambiarla.</p>
+      </section>
+      {% endif %}
+
       <div class="app-form__actions">
         <a href="{% url 'usuarios:usuarios_lista' %}" class="btn btn--ghost">Cancelar</a>
         <button type="submit" class="btn btn--primary">Guardar</button>
@@ -50,4 +79,24 @@
     </main>
   </div>
 </div>
+
+{% if puede_cambiar_clave %}
+<script>
+document.querySelectorAll('[data-toggle-clave]').forEach(function (btn) {
+  btn.addEventListener('click', function () {
+    var code = btn.previousElementSibling;
+    var visible = btn.dataset.visible === '1';
+    if (visible) {
+      code.textContent = '••••••••';
+      btn.textContent = 'Ver';
+      btn.dataset.visible = '0';
+    } else {
+      code.textContent = code.dataset.clave;
+      btn.textContent = 'Ocultar';
+      btn.dataset.visible = '1';
+    }
+  });
+});
+</script>
+{% endif %}
 {% endblock %}

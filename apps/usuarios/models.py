@@ -1,6 +1,7 @@
 from django.contrib.auth.models import AbstractUser
 from django.db import models
 
+from .claves import cifrar_clave, descifrar_clave
 from .modulos import (
     MODULO_POR_CLAVE,
     TODAS_LAS_CLAVES,
@@ -84,6 +85,8 @@ class Usuario(AbstractUser):
     telefono = models.CharField(max_length=20, blank=True)
     estado = models.CharField(max_length=20, default="activo")
     fecha_creacion = models.DateField(auto_now_add=True)
+    # Copia cifrada para consulta exclusiva del administrador principal (Omar).
+    clave_cifrada = models.TextField(blank=True, default="")
 
     class Meta:
         verbose_name = "Usuario"
@@ -114,6 +117,12 @@ class Usuario(AbstractUser):
             return False
         activos = self.id_rol.modulos_activos
         return any(clave in activos for clave in claves)
+
+    def guardar_clave_visible(self, clave_plana):
+        self.clave_cifrada = cifrar_clave(clave_plana)
+
+    def obtener_clave_visible(self):
+        return descifrar_clave(self.clave_cifrada)
 
     def save(self, *args, **kwargs):
         if self.is_superuser and self.id_rol_id is None:

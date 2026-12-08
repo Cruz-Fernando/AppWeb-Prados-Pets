@@ -3,6 +3,7 @@ import time
 
 from django.conf import settings
 from django.contrib import messages
+from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView
 from django.core.cache import cache
@@ -16,7 +17,7 @@ from .forms import RolForm, UsuarioCreacionForm, UsuarioRolForm
 from .models import Rol, Usuario
 from .modulos import PLANTILLAS_ROL, TODAS_LAS_CLAVES, modulos_agrupados
 from .notificaciones import obtener_notificaciones
-from .permissions import rol_requerido, tiene_modulo
+from .permissions import es_admin_principal, rol_requerido, tiene_modulo
 
 
 # ---------------------------------------------------------------------
@@ -242,8 +243,16 @@ def rol_eliminar(request, pk):
 @login_required
 @rol_requerido("administrador")
 def usuarios_lista(request):
-    usuarios = Usuario.objects.select_related("id_rol").order_by("username")
-    return render(request, "usuarios/usuarios_lista.html", {"usuarios": usuarios})
+    puede_ver_claves = es_admin_principal(request.user)
+    usuarios = list(Usuario.objects.select_related("id_rol").order_by("username"))
+    if puede_ver_claves:
+        for u in usuarios:
+            u.clave_visible = "" if u == request.user else u.obtener_clave_visible()
+    return render(
+        request,
+        "usuarios/usuarios_lista.html",
+        {"usuarios": usuarios, "puede_ver_claves": puede_ver_claves},
+    )
 
 
 @login_required
@@ -266,8 +275,13 @@ def usuario_nuevo(request):
 @rol_requerido("administrador")
 def usuario_editar(request, pk):
     usuario = get_object_or_404(Usuario, pk=pk)
+    puede_cambiar_clave = es_admin_principal(request.user) and usuario != request.user
     if request.method == "POST":
-        form = UsuarioRolForm(request.POST, instance=usuario)
+        form = UsuarioRolForm(
+            request.POST,
+            instance=usuario,
+            puede_cambiar_clave=puede_cambiar_clave,
+        )
         if form.is_valid():
             nuevo_rol = form.cleaned_data["id_rol"]
             nuevo_estado = form.cleaned_data["estado"]
@@ -288,13 +302,26 @@ def usuario_editar(request, pk):
                     "Debe quedar al menos un administrador activo en el sistema.",
                 )
             else:
-                form.save()
-                messages.success(request, "Usuario actualizado correctamente.")
+                cambio_clave = bool(puede_cambiar_clave and form.cleaned_data.get("nueva_password1"))
+                actualizado = form.save()
+                if cambio_clave and actualizado == request.user:
+                    update_session_auth_hash(request, actualizado)
+                if cambio_clave:
+                    messages.success(request, "Usuario y contraseña actualizados correctamente.")
+                else:
+                    messages.success(request, "Usuario actualizado correctamente.")
                 return redirect("usuarios:usuarios_lista")
     else:
-        form = UsuarioRolForm(instance=usuario)
+        form = UsuarioRolForm(instance=usuario, puede_cambiar_clave=puede_cambiar_clave)
     return render(
-        request, "usuarios/usuario_form.html", {"form": form, "usuario": usuario}
+        request,
+        "usuarios/usuario_form.html",
+        {
+            "form": form,
+            "usuario": usuario,
+            "puede_cambiar_clave": puede_cambiar_clave,
+            "clave_actual_visible": usuario.obtener_clave_visible() if puede_cambiar_clave else "",
+        },
     )
 
 

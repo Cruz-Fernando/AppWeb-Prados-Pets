@@ -1,3 +1,4 @@
+from datetime import date
 import re
 
 import openpyxl
@@ -9,11 +10,14 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.db import IntegrityError
-from django.db.models import Q
+from django.db.models import Prefetch, Q
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
+from django.views.decorators.http import require_POST
 
+from apps.clinico.models import RecordatorioMascota
 from apps.directorio.forms import MascotaForm, VacunacionForm
 from apps.usuarios.permissions import modulo_requerido
 from .models import Dueno, Mascota
@@ -260,12 +264,23 @@ def editar_mascota(request, mascota_id):
     })
 
 
+def _serializar_recordatorio(r):
+    return {
+        'id': r.pk,
+        'periodicidad_dias': r.periodicidad_dias,
+        'periodicidad_texto': r.get_periodicidad_dias_display(),
+        'fecha_inicio': r.fecha_inicio.isoformat(),
+        'fecha_inicio_fmt': r.fecha_inicio.strftime('%d/%m/%Y'),
+        'observacion': r.observacion,
+    }
+
+
 @login_required
 @modulo_requerido('directorio')
 def buscar_directorio(request):
     q = request.GET.get('q', '').strip()
     duenos = Dueno.objects.none()
-    mascotas = Mascota.objects.none()
+    mascotas = []
 
     if q:
         duenos = Dueno.objects.filter(
@@ -273,11 +288,17 @@ def buscar_directorio(request):
         ).order_by('nombre_completo')[:20]
         duenos = refrescar_duenos(duenos)   # PB-18: nivel al día (1 consulta)
 
-        mascotas = Mascota.objects.select_related('id_dueno').filter(
-            Q(nombre__icontains=q)
-            | Q(id_dueno__nombre_completo__icontains=q)
-            | Q(id_dueno__telefono__icontains=q)
-        ).order_by('nombre')[:20]
+        activos_qs = RecordatorioMascota.objects.filter(activo=True).order_by('fecha_inicio', '-pk')
+        mascotas = list(
+            Mascota.objects.select_related('id_dueno')
+            .prefetch_related(Prefetch('recordatorios_personalizados', queryset=activos_qs, to_attr='recordatorios_activos'))
+            .filter(
+                Q(nombre__icontains=q)
+                | Q(id_dueno__nombre_completo__icontains=q)
+                | Q(id_dueno__telefono__icontains=q)
+            )
+            .order_by('nombre')[:20]
+        )
 
     es_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
     if es_ajax:
@@ -306,12 +327,116 @@ def buscar_directorio(request):
                         'clinico:historial_clinico',
                         args=[m.id_mascota],
                     ),
+                    'url_agregar_recordatorio': reverse(
+                        'agregar_recordatorio_mascota',
+                        args=[m.id_mascota],
+                    ),
+                    'url_quitar_recordatorios': reverse(
+                        'quitar_recordatorios_mascota',
+                        args=[m.id_mascota],
+                    ),
+                    'recordatorios': [_serializar_recordatorio(r) for r in m.recordatorios_activos],
                 }
                 for m in mascotas
             ],
         })
 
-    return render(request, 'directorio/buscar.html', {'q': q, 'duenos': duenos, 'mascotas': mascotas})
+    return render(
+        request,
+        'directorio/buscar.html',
+        {
+            'q': q,
+            'duenos': duenos,
+            'mascotas': mascotas,
+            'periodicidades': RecordatorioMascota.PERIODICIDAD_CHOICES,
+            'hoy_iso': timezone.localdate().isoformat(),
+        },
+    )
+
+
+@login_required
+@modulo_requerido('directorio')
+@require_POST
+def agregar_recordatorio_mascota(request, mascota_id):
+    mascota = get_object_or_404(Mascota.objects.select_related('id_dueno'), id_mascota=mascota_id)
+    es_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+
+    valores_validos = {v for v, _ in RecordatorioMascota.PERIODICIDAD_CHOICES}
+    try:
+        periodicidad = int((request.POST.get('periodicidad_dias') or '').strip())
+    except ValueError:
+        periodicidad = None
+    if periodicidad not in valores_validos:
+        error = 'Selecciona una periodicidad válida (Cada día, Cada 7 días, Cada 15 días o Cada mes).'
+        if es_ajax:
+            return JsonResponse({'ok': False, 'error': error}, status=400)
+        messages.error(request, error)
+        return redirect(f"{reverse('buscar_directorio')}?q={request.POST.get('q', '')}")
+
+    fecha_texto = (request.POST.get('fecha_inicio') or '').strip()
+    try:
+        fecha_inicio = date.fromisoformat(fecha_texto) if fecha_texto else timezone.localdate()
+    except ValueError:
+        error = 'Indica una fecha de comienzo válida.'
+        if es_ajax:
+            return JsonResponse({'ok': False, 'error': error}, status=400)
+        messages.error(request, error)
+        return redirect(f"{reverse('buscar_directorio')}?q={request.POST.get('q', '')}")
+
+    observacion = (request.POST.get('observacion') or '').strip()
+    if not observacion:
+        error = 'Escribe la observación con el motivo y la información del recordatorio.'
+        if es_ajax:
+            return JsonResponse({'ok': False, 'error': error}, status=400)
+        messages.error(request, error)
+        return redirect(f"{reverse('buscar_directorio')}?q={request.POST.get('q', '')}")
+
+    rec = RecordatorioMascota.objects.create(
+        mascota=mascota,
+        periodicidad_dias=periodicidad,
+        fecha_inicio=fecha_inicio,
+        observacion=observacion,
+        creado_por=request.user,
+    )
+    mensaje = (
+        f'Recordatorio añadido para {mascota.nombre} ({rec.get_periodicidad_dias_display()}, '
+        f'desde el {fecha_inicio:%d/%m/%Y}).'
+    )
+    if es_ajax:
+        return JsonResponse({'ok': True, 'mensaje': mensaje, 'recordatorio': _serializar_recordatorio(rec)})
+    messages.success(request, mensaje)
+    q = (request.POST.get('q') or mascota.nombre).strip()
+    return redirect(f"{reverse('buscar_directorio')}?q={q}")
+
+
+@login_required
+@modulo_requerido('directorio')
+@require_POST
+def quitar_recordatorios_mascota(request, mascota_id):
+    mascota = get_object_or_404(Mascota, id_mascota=mascota_id)
+    es_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+    rec_id = (request.POST.get('recordatorio_id') or '').strip()
+
+    qs = RecordatorioMascota.objects.filter(mascota=mascota, activo=True)
+    if rec_id.isdigit():
+        eliminados = qs.filter(pk=int(rec_id)).update(activo=False)
+        mensaje = (
+            f'Recordatorio quitado de {mascota.nombre}.'
+            if eliminados
+            else f'Ese recordatorio ya no estaba activo para {mascota.nombre}.'
+        )
+    else:
+        eliminados = qs.update(activo=False)
+        if eliminados:
+            mensaje = f'Se quitaron {eliminados} recordatorio{"s" if eliminados != 1 else ""} de {mascota.nombre}.'
+        else:
+            mensaje = f'{mascota.nombre} no tenía recordatorios activos para quitar.'
+
+    if es_ajax:
+        return JsonResponse({'ok': True, 'eliminados': eliminados, 'mensaje': mensaje})
+    messages.success(request, mensaje)
+    q = (request.POST.get('q') or mascota.nombre).strip()
+    return redirect(f"{reverse('buscar_directorio')}?q={q}")
 
 
 @login_required

@@ -3,7 +3,7 @@
 {% block title %}Buscar · Prados Pets{% endblock %}
 
 {% block body %}
-<link rel="stylesheet" href="{% static 'css/buscar.css' %}?v=1-tema">
+<link rel="stylesheet" href="{% static 'css/buscar.css' %}?v=2-rec">
 
 <div class="app-shell">
   {% include "usuarios/_sidebar.html" %}
@@ -69,6 +69,8 @@
         </div>
       </div>
 
+      <div id="bq-aviso-dinamico" hidden></div>
+
       {% if messages %}
       <ul class="app-messages">
         {% for message in messages %}
@@ -110,20 +112,245 @@
   </div>
 </div>
 
+<!-- Modal: Añadir recordatorio -->
+<div class="bq-modal" id="modal-add-rec" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-add" hidden>
+  <div class="bq-modal__backdrop" data-cerrar-modal></div>
+  <div class="bq-modal__panel">
+    <div class="bq-modal__head">
+      <div>
+        <h2 id="titulo-modal-add">Añadir recordatorio</h2>
+        <p class="bq-modal__sub" id="sub-modal-add"></p>
+      </div>
+      <button type="button" class="bq-modal__close" data-cerrar-modal aria-label="Cerrar">✕</button>
+    </div>
+
+    <form method="post" id="form-add-rec" class="bq-modal__body">
+      {% csrf_token %}
+      <input type="hidden" name="q" id="add-rec-q" value="{{ q }}">
+
+      <div class="bq-campo">
+        <span class="bq-campo__label">Periodicidad</span>
+        <div class="bq-periodos" role="radiogroup" aria-label="Periodicidad del recordatorio">
+          {% for valor, etiqueta in periodicidades %}
+          <label class="bq-periodo-op">
+            <input type="radio" name="periodicidad_dias" value="{{ valor }}" {% if valor == 7 %}checked{% endif %}>
+            <span>{{ etiqueta }}</span>
+          </label>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="bq-campo">
+        <label class="bq-campo__label" for="add-rec-fecha">Fecha de comienzo de la periodicidad</label>
+        <input type="date" id="add-rec-fecha" name="fecha_inicio" class="app-input" value="{{ hoy_iso }}" required>
+      </div>
+
+      <div class="bq-campo">
+        <label class="bq-campo__label" for="add-rec-obs">Observación (motivo e información)</label>
+        <textarea id="add-rec-obs" name="observacion" rows="3" class="app-input" required placeholder="Ej. Aplicar gotas óticas, control dermatológico, desparasitación, baño medicado…"></textarea>
+      </div>
+
+      <p class="bq-modal__error" id="add-rec-error" hidden></p>
+
+      <div class="bq-modal__foot">
+        <button type="button" class="btn btn--ghost" data-cerrar-modal>Cancelar</button>
+        <button type="submit" class="btn btn--primary">Guardar recordatorio</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal: Quitar recordatorios -->
+<div class="bq-modal" id="modal-del-rec" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-del" hidden>
+  <div class="bq-modal__backdrop" data-cerrar-modal></div>
+  <div class="bq-modal__panel">
+    <div class="bq-modal__head">
+      <div>
+        <h2 id="titulo-modal-del">Quitar recordatorios</h2>
+        <p class="bq-modal__sub" id="sub-modal-del"></p>
+      </div>
+      <button type="button" class="bq-modal__close" data-cerrar-modal aria-label="Cerrar">✕</button>
+    </div>
+
+    <div class="bq-modal__body">
+      <div id="lista-del-rec"></div>
+      <div class="bq-modal__foot" id="foot-del-rec">
+        <button type="button" class="btn btn--ghost" data-cerrar-modal>Cerrar</button>
+        <button type="button" class="btn btn--danger" id="btn-quitar-todos-rec">Quitar todos los recordatorios</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script>
 (function () {
   var URL_BUSCAR = '{% url "buscar_directorio" %}';
+  var HOY_ISO = '{{ hoy_iso }}';
   var input = document.getElementById('input-buscar');
   var form = document.getElementById('form-buscar');
   var limpiar = document.getElementById('btn-limpiar');
   var resultados = document.getElementById('resultados-buscar');
   var menuExport = document.getElementById('bq-export');
+  var avisoDinamico = document.getElementById('bq-aviso-dinamico');
   var temporizador = null;
   var controlador = null;
+  var mascotasPorId = {};
+
+  var modalAdd = document.getElementById('modal-add-rec');
+  var formAdd = document.getElementById('form-add-rec');
+  var subAdd = document.getElementById('sub-modal-add');
+  var fechaAdd = document.getElementById('add-rec-fecha');
+  var obsAdd = document.getElementById('add-rec-obs');
+  var errAdd = document.getElementById('add-rec-error');
+
+  var modalDel = document.getElementById('modal-del-rec');
+  var subDel = document.getElementById('sub-modal-del');
+  var listaDel = document.getElementById('lista-del-rec');
+  var btnQuitarTodos = document.getElementById('btn-quitar-todos-rec');
+  var urlQuitarActual = '';
+  var mascotaDelActual = null;
 
   var ICONO_DUENO = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>';
   var ICONO_MASCOTA = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="4" r="2"/><circle cx="18" cy="8" r="2"/><circle cx="20" cy="16" r="2"/><path d="M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.84 1.045Q6.52 17.48 4.46 16.84A3.5 3.5 0 0 1 5.5 10Z"/></svg>';
   var ICONO_LUPA = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>';
+
+  function csrfToken() {
+    var el = formAdd.querySelector('input[name="csrfmiddlewaretoken"]');
+    return el ? el.value : '';
+  }
+
+  function mostrarAviso(texto, esError) {
+    avisoDinamico.hidden = false;
+    avisoDinamico.innerHTML = '<ul class="app-messages"><li class="app-messages__item app-messages__item--'
+      + (esError ? 'error' : 'success') + '">' + escapeHtml(texto) + '</li></ul>';
+  }
+
+  /* ---------- Modales de recordatorios ---------- */
+  function cerrarModales() {
+    modalAdd.hidden = true;
+    modalDel.hidden = true;
+  }
+
+  document.querySelectorAll('[data-cerrar-modal]').forEach(function (el) {
+    el.addEventListener('click', cerrarModales);
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && (!modalAdd.hidden || !modalDel.hidden)) {
+      cerrarModales();
+    }
+  });
+
+  function abrirModalAdd(mascotaId, nombre, url) {
+    formAdd.action = url;
+    subAdd.textContent = 'Mascota: ' + nombre;
+    fechaAdd.value = HOY_ISO;
+    obsAdd.value = '';
+    errAdd.hidden = true;
+    document.getElementById('add-rec-q').value = input.value.trim();
+    var radio7 = formAdd.querySelector('input[name="periodicidad_dias"][value="7"]');
+    if (radio7) radio7.checked = true;
+    modalAdd.hidden = false;
+    obsAdd.focus();
+  }
+
+  function abrirModalDel(mascotaId, nombre, url) {
+    urlQuitarActual = url;
+    mascotaDelActual = mascotasPorId[String(mascotaId)] || { nombre: nombre, recordatorios: [] };
+    subDel.textContent = 'Mascota: ' + nombre;
+    renderListaDel();
+    modalDel.hidden = false;
+  }
+
+  function renderListaDel() {
+    var recs = (mascotaDelActual && mascotaDelActual.recordatorios) || [];
+    if (!recs.length) {
+      listaDel.innerHTML = '<p class="bq-modal__vacio">Esta mascota no tiene recordatorios personalizados activos.</p>';
+      btnQuitarTodos.hidden = true;
+      return;
+    }
+    btnQuitarTodos.hidden = false;
+    var html = '<ul class="bq-del-list">';
+    recs.forEach(function (r) {
+      html += '<li class="bq-del-item">'
+        + '<div class="bq-del-item__info">'
+        + '<span class="bq-rec-badge">' + escapeHtml(r.periodicidad_texto) + '</span>'
+        + '<span class="bq-del-item__fecha">Desde ' + escapeHtml(r.fecha_inicio_fmt) + '</span>'
+        + '<p class="bq-del-item__obs">' + escapeHtml(r.observacion) + '</p>'
+        + '</div>'
+        + '<button type="button" class="btn btn--ghost btn--sm bq-del-uno" data-rec-id="' + r.id + '">Quitar</button>'
+        + '</li>';
+    });
+    html += '</ul>';
+    listaDel.innerHTML = html;
+  }
+
+  resultados.addEventListener('click', function (e) {
+    var btnAdd = e.target.closest('[data-abrir-add-rec]');
+    if (btnAdd) {
+      abrirModalAdd(btnAdd.dataset.mascotaId, btnAdd.dataset.mascotaNombre, btnAdd.dataset.url);
+      return;
+    }
+    var btnDel = e.target.closest('[data-abrir-del-rec]');
+    if (btnDel) {
+      abrirModalDel(btnDel.dataset.mascotaId, btnDel.dataset.mascotaNombre, btnDel.dataset.url);
+    }
+  });
+
+  formAdd.addEventListener('submit', function (e) {
+    e.preventDefault();
+    errAdd.hidden = true;
+    var fd = new FormData(formAdd);
+    fetch(formAdd.action, {
+      method: 'POST',
+      body: fd,
+      headers: { 'X-Requested-With': 'XMLHttpRequest' }
+    })
+      .then(function (resp) { return resp.json().then(function (d) { return { ok: resp.ok, data: d }; }); })
+      .then(function (res) {
+        if (!res.ok || !res.data.ok) {
+          errAdd.textContent = (res.data && res.data.error) || 'No se pudo guardar el recordatorio.';
+          errAdd.hidden = false;
+          return;
+        }
+        cerrarModales();
+        mostrarAviso(res.data.mensaje, false);
+        buscar(input.value.trim());
+      })
+      .catch(function () {
+        errAdd.textContent = 'Error de conexión al guardar el recordatorio.';
+        errAdd.hidden = false;
+      });
+  });
+
+  function enviarQuitar(recordatorioId) {
+    var fd = new FormData();
+    fd.append('csrfmiddlewaretoken', csrfToken());
+    if (recordatorioId) fd.append('recordatorio_id', String(recordatorioId));
+    fetch(urlQuitarActual, {
+      method: 'POST',
+      body: fd,
+      headers: { 'X-Requested-With': 'XMLHttpRequest' }
+    })
+      .then(function (resp) { return resp.json(); })
+      .then(function (data) {
+        cerrarModales();
+        mostrarAviso(data.mensaje || 'Recordatorios actualizados.', !data.ok);
+        buscar(input.value.trim());
+      })
+      .catch(function () {
+        mostrarAviso('No se pudieron quitar los recordatorios.', true);
+      });
+  }
+
+  listaDel.addEventListener('click', function (e) {
+    var btn = e.target.closest('.bq-del-uno');
+    if (btn) enviarQuitar(btn.dataset.recId);
+  });
+
+  btnQuitarTodos.addEventListener('click', function () {
+    enviarQuitar(null);
+  });
 
   /* ---------- Eventos del buscador ---------- */
   form.addEventListener('submit', function (e) {
@@ -145,7 +372,6 @@
 
   limpiar.addEventListener('click', limpiarBusqueda);
 
-  // Atajo: "/" enfoca el buscador
   document.addEventListener('keydown', function (e) {
     var tag = (document.activeElement && document.activeElement.tagName) || '';
     if (e.key === '/' && tag !== 'INPUT' && tag !== 'TEXTAREA') {
@@ -155,7 +381,6 @@
     }
   });
 
-  // Cerrar menú de exportar al hacer clic fuera, con Escape o al elegir opción
   document.addEventListener('click', function (e) {
     if (menuExport.open && !menuExport.contains(e.target)) menuExport.open = false;
   });
@@ -206,6 +431,7 @@
 
   /* ---------- Render ---------- */
   function renderizar(q, data) {
+    mascotasPorId = {};
     if (!q) {
       resultados.innerHTML = estadoInicial();
       return;
@@ -230,7 +456,7 @@
         + '<table class="app-table bq-table"><thead><tr><th>Nombre</th><th>Teléfono</th><th>Dirección</th><th>Acciones</th></tr></thead><tbody>';
       data.duenos.forEach(function (d) {
         html += '<tr>'
-          + '<td data-label="Nombre"><span class="bq-name"><span class="bq-avatar">' + inicial(d.nombre_completo) + '</span>' + resaltar(d.nombre_completo, q) 
+          + '<td data-label="Nombre"><span class="bq-name"><span class="bq-avatar">' + inicial(d.nombre_completo) + '</span>' + resaltar(d.nombre_completo, q)
           + insigniaNivel(d.nivel)
           + '</span></td>'
           + '<td data-label="Teléfono">' + (d.telefono ? resaltar(d.telefono, q) : '<span class="bq-sub">—</span>') + '</td>'
@@ -248,14 +474,31 @@
         + '<h2 class="bq-section__title">' + ICONO_MASCOTA + 'Mascotas <span class="bq-count">' + nM + '</span></h2>'
         + '<table class="app-table bq-table"><thead><tr><th>Nombre</th><th>Especie</th><th>Dueño</th><th>Teléfono</th><th>Acciones</th></tr></thead><tbody>';
       data.mascotas.forEach(function (m) {
+        mascotasPorId[String(m.id)] = m;
+        var recs = m.recordatorios || [];
+        var chips = '';
+        if (recs.length) {
+          chips = '<div class="bq-rec-list">';
+          recs.forEach(function (r) {
+            var obsCorta = r.observacion.length > 45 ? r.observacion.slice(0, 45) + '…' : r.observacion;
+            chips += '<span class="bq-rec-chip" title="' + escapeHtml(r.observacion) + '">'
+              + '<strong>' + escapeHtml(r.periodicidad_texto) + '</strong> · desde ' + escapeHtml(r.fecha_inicio_fmt)
+              + ' · ' + escapeHtml(obsCorta) + '</span>';
+          });
+          chips += '</div>';
+        }
+        var etiquetaQuitar = 'Quitar recordatorios' + (recs.length ? ' (' + recs.length + ')' : '');
+
         html += '<tr>'
-          + '<td data-label="Nombre"><span class="bq-name"><span class="bq-avatar bq-avatar--pet">' + inicial(m.nombre) + '</span>' + resaltar(m.nombre, q) + '</span></td>'
+          + '<td data-label="Nombre"><div class="bq-pet-cell"><span class="bq-name"><span class="bq-avatar bq-avatar--pet">' + inicial(m.nombre) + '</span>' + resaltar(m.nombre, q) + '</span>' + chips + '</div></td>'
           + '<td data-label="Especie"><span class="bq-tag">' + escapeHtml(m.especie) + '</span></td>'
           + '<td data-label="Dueño">' + resaltar(m.dueno_nombre, q) + '</td>'
           + '<td data-label="Teléfono">' + (m.dueno_telefono ? resaltar(m.dueno_telefono, q) : '<span class="bq-sub">—</span>') + '</td>'
           + '<td><span class="bq-row-actions">'
           + '<a href="' + escapeHtml(m.url_edicion) + '" class="btn btn--ghost btn--sm">Editar</a>'
           + '<a href="' + escapeHtml(m.url_historial_clinico) + '" class="btn btn--primary btn--sm">Historia clínica</a>'
+          + '<button type="button" class="btn btn--rec-add btn--sm" data-abrir-add-rec data-mascota-id="' + m.id + '" data-mascota-nombre="' + escapeHtml(m.nombre) + '" data-url="' + escapeHtml(m.url_agregar_recordatorio) + '">Añadir recordatorio</button>'
+          + '<button type="button" class="btn btn--rec-del btn--sm" data-abrir-del-rec data-mascota-id="' + m.id + '" data-mascota-nombre="' + escapeHtml(m.nombre) + '" data-url="' + escapeHtml(m.url_quitar_recordatorios) + '">' + etiquetaQuitar + '</button>'
           + '</span></td>'
           + '</tr>';
       });
@@ -265,7 +508,6 @@
     resultados.innerHTML = html;
   }
 
-  /* PB-18: misma insignia que templates/directorio/_insignia_nivel.html */
   function insigniaNivel(nivel) {
     if (!nivel) return '';
     return '<span class="pp-nivel pp-nivel--' + escapeHtml(nivel.clave) + '" title="' + escapeHtml(nivel.descripcion) + '">'
@@ -288,12 +530,10 @@
       + '</div>';
   }
 
-  /* ---------- Utilidades ---------- */
   function inicial(texto) {
     return escapeHtml((texto || '?').trim().charAt(0).toUpperCase());
   }
 
-  // Resalta la coincidencia (sin distinguir mayúsculas ni tildes)
   function resaltar(texto, q) {
     texto = texto == null ? '' : String(texto);
     var normal = quitarTildes(texto.toLowerCase());
@@ -304,7 +544,7 @@
       : escapeHtml(texto.slice(0, i))
         + '<mark>' + escapeHtml(texto.slice(i, i + q.length)) + '</mark>'
         + escapeHtml(texto.slice(i + q.length));
-    return '<span>' + html + '</span>'; // un solo nodo: no rompe el flex
+    return '<span>' + html + '</span>';
   }
 
   function quitarTildes(s) {
@@ -317,7 +557,6 @@
     return div.innerHTML;
   }
 
-  // Si se llegó con ?q=..., resaltar las coincidencias del render del servidor
   if (input.value.trim()) buscar(input.value.trim());
 })();
 </script>

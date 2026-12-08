@@ -2294,6 +2294,69 @@ body.sidebar-is-open .sidebar-backdrop {
   }
 }
 
+.usr-clave-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.usr-clave-texto {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 13px;
+  padding: 3px 8px;
+  border-radius: 7px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+
+.usr-clave-btn {
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
+  transition: background var(--transition-fast);
+}
+
+.usr-clave-btn:hover {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+.usr-clave-nota {
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.usr-clave-caja {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+
+.usr-clave-caja h2 {
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.usr-clave-actual {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  font-size: 13.5px;
+  color: var(--text-muted);
+}
+
 /* ============================================================
    Accesibilidad (Reducción de Movimiento)
    ============================================================ */

@@ -35,6 +35,7 @@ from .models import (
     ConsultaMedica,
     EvolucionHospitalaria,
     Hospitalizacion,
+    RecordatorioMascota,
     RegistroClinico,
     TrazaClinica,
 )
@@ -53,6 +54,9 @@ def _cita_de_recordatorio(tipo, cita_id):
     if tipo == 'vacunacion':
         return get_object_or_404(Cita.objects.select_related('mascota'),
                                  pk=int(cita_id), tipo_servicio='vacunacion')
+    if tipo == 'personalizado':
+        return get_object_or_404(RecordatorioMascota.objects.select_related('mascota'),
+                                 pk=int(cita_id), activo=True)
     return get_object_or_404(CitaPeluqueria.objects.select_related('mascota'),
                              pk=int(cita_id), servicio='BANO', mascota__isnull=False)
 
@@ -72,7 +76,7 @@ def recordatorios(request):
         tipo = request.POST.get('tipo_recordatorio')
         cita_id = request.POST.get('cita_id', '')
         intervalo_texto = request.POST.get('intervalo_recordatorio_dias', '')
-        if tipo not in ('vacunacion', 'bano') or not cita_id.isdigit():
+        if tipo not in ('vacunacion', 'bano', 'personalizado') or not cita_id.isdigit():
             return HttpResponseForbidden('La cita seleccionada no es válida.')
 
         try:
@@ -88,12 +92,18 @@ def recordatorios(request):
             return redirect('clinico:recordatorios')
 
         cita = _cita_de_recordatorio(tipo, cita_id)
-        cita.intervalo_recordatorio_dias = intervalo_dias
-        cita.save(update_fields=['intervalo_recordatorio_dias'])
+        if tipo == 'personalizado':
+            cita.periodicidad_dias = intervalo_dias
+            cita.save(update_fields=['periodicidad_dias'])
+            fecha_base = cita.fecha_inicio
+            servicio = 'el recordatorio personalizado'
+        else:
+            cita.intervalo_recordatorio_dias = intervalo_dias
+            cita.save(update_fields=['intervalo_recordatorio_dias'])
+            fecha_base = cita.fecha if tipo == 'vacunacion' else timezone.localdate(cita.fecha_hora)
+            servicio = 'la vacunación' if tipo == 'vacunacion' else 'el baño'
 
-        fecha_base = cita.fecha if tipo == 'vacunacion' else timezone.localdate(cita.fecha_hora)
         proxima, _ = fechas_recordatorio(fecha_base, intervalo_dias, hoy)
-        servicio = 'la vacunación' if tipo == 'vacunacion' else 'el baño'
         messages.success(
             request,
             f'Listo: a {cita.mascota.nombre} se le recordará {servicio} cada '
@@ -103,11 +113,15 @@ def recordatorios(request):
 
     # Una sola regla para la pantalla, el panel y la campana (apps/clinico/recordatorios.py)
     datos = calcular_recordatorios(hoy)
-    todos = sorted(datos['vacunas'] + datos['banos'], key=lambda r: r['fecha_recordatorio'])
+    todos = sorted(
+        datos['vacunas'] + datos['banos'] + datos['personalizados'],
+        key=lambda r: r['fecha_recordatorio'],
+    )
 
     return render(request, 'clinico/recordatorios.html', {
         'vacunas_programadas': datos['vacunas'],
         'banos_programados': datos['banos'],
+        'personalizados_programados': datos['personalizados'],
         'todos_recordatorios': todos,
         'recordatorios_hoy': datos['hoy'],
         'recordatorios_pendientes': datos['pendientes'],
@@ -132,7 +146,7 @@ def recordatorio_avisado(request):
         fecha = date.fromisoformat(request.POST.get('fecha', ''))
     except ValueError:
         fecha = None
-    if tipo not in ('vacunacion', 'bano') or not cita_id.isdigit() or fecha is None:
+    if tipo not in ('vacunacion', 'bano', 'personalizado') or not cita_id.isdigit() or fecha is None:
         return HttpResponseBadRequest('Recordatorio no válido.')
 
     cita = _cita_de_recordatorio(tipo, cita_id)

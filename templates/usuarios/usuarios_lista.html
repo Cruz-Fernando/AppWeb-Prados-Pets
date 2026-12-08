@@ -45,6 +45,9 @@
           <th>Usuario</th>
           <th>Nombre completo</th>
           <th>Rol</th>
+          {% if puede_ver_claves %}
+          <th>Contraseña</th>
+          {% endif %}
           <th>Estado</th>
           <th></th>
         </tr>
@@ -55,6 +58,20 @@
           <td>{{ u.username }}</td>
           <td>{{ u.nombre_completo|default:"—" }}</td>
           <td>{{ u.id_rol|default:"Sin rol" }}</td>
+          {% if puede_ver_claves %}
+          <td>
+            {% if u == user %}
+              <span class="usr-clave-nota">Tu cuenta</span>
+            {% elif u.clave_visible %}
+              <span class="usr-clave-wrap">
+                <code class="usr-clave-texto" data-clave="{{ u.clave_visible }}">••••••••</code>
+                <button type="button" class="usr-clave-btn" data-toggle-clave aria-label="Mostrar contraseña de {{ u.username }}">Ver</button>
+              </span>
+            {% else %}
+              <span class="usr-clave-nota">Sin registrar · <a href="{% url 'usuarios:usuario_editar' u.pk %}">asignar</a></span>
+            {% endif %}
+          </td>
+          {% endif %}
           <td><span class="badge badge--{{ u.estado }}">{{ u.estado }}</span></td>
           <td class="app-table__actions">
             <a href="{% url 'usuarios:usuario_editar' u.pk %}">Editar</a>
@@ -64,11 +81,31 @@
           </td>
         </tr>
         {% empty %}
-        <tr><td colspan="5">Todavía no hay usuarios registrados.</td></tr>
+        <tr><td colspan="{% if puede_ver_claves %}6{% else %}5{% endif %}">Todavía no hay usuarios registrados.</td></tr>
         {% endfor %}
       </tbody>
     </table>
     </main>
   </div>
 </div>
+
+{% if puede_ver_claves %}
+<script>
+document.querySelectorAll('[data-toggle-clave]').forEach(function (btn) {
+  btn.addEventListener('click', function () {
+    var code = btn.previousElementSibling;
+    var visible = btn.dataset.visible === '1';
+    if (visible) {
+      code.textContent = '••••••••';
+      btn.textContent = 'Ver';
+      btn.dataset.visible = '0';
+    } else {
+      code.textContent = code.dataset.clave;
+      btn.textContent = 'Ocultar';
+      btn.dataset.visible = '1';
+    }
+  });
+});
+</script>
+{% endif %}
 {% endblock %}
