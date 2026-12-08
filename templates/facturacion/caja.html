@@ -49,6 +49,7 @@
       <tr>
         <th>Fecha</th>
         <th>Categoría</th>
+        <th>Método de pago</th>
         <th>Descripción</th>
         <th class="inv-num">Ingreso</th>
         <th class="inv-num">Egreso</th>
@@ -60,13 +61,14 @@
       <tr>
         <td class="fac-fecha">{{ m.fecha|date:"d/m/Y" }}<small>{{ m.usuario.nombre_completo|default:m.usuario.username|default:"Sistema" }}</small></td>
         <td><span class="inv-tag{% if not m.es_ingreso %} inv-tag--aviso{% endif %}">{{ m.get_categoria_display }}</span></td>
+        <td data-label="Método de pago">{% if m.medio_pago %}{{ m.get_medio_pago_display }}{% elif m.factura and m.factura.medio_pago %}{{ m.factura.get_medio_pago_display }}{% else %}—{% endif %}</td>
         <td class="inv-prod"><b>{% if m.factura %}<a href="{% url 'facturacion:factura_detalle' m.factura.pk %}" class="fac-nombre">{{ m.descripcion }}</a>{% else %}{{ m.descripcion }}{% endif %}</b></td>
         <td class="inv-num fac-ingreso" data-label="Ingreso">{% if m.es_ingreso %}${{ m.monto|floatformat:"0g" }}{% endif %}</td>
         <td class="inv-num fac-egreso" data-label="Egreso">{% if not m.es_ingreso %}${{ m.monto|floatformat:"0g" }}{% endif %}</td>
         {% if r.con_saldo %}<td class="inv-num" data-label="Saldo"><b>${{ m.saldo|floatformat:"0g" }}</b></td>{% endif %}
       </tr>
       {% empty %}
-      <tr><td colspan="6" class="inv-vacio">No hay movimientos de caja en este periodo.</td></tr>
+      <tr><td colspan="7" class="inv-vacio">No hay movimientos de caja en este periodo.</td></tr>
       {% endfor %}
     </tbody>
   </table>

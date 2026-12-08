@@ -1,6 +1,6 @@
 {% extends "agendamiento/pdf_base.html" %}
 {% block titulo %}Factura {{ factura.numero_display }}{% endblock %}
-{% block tipo_doc %}{% if factura.estado == 'anulada' %}Factura anulada{% else %}Factura de venta{% endif %}{% endblock %}
+{% block tipo_doc %}{% if factura.estado == 'anulada' %}Factura anulada{% elif copia_etiqueta %}Recibo de pago · {{ copia_etiqueta }}{% else %}Factura de venta{% endif %}{% endblock %}
 {% block numero %}{{ factura.numero_display }}{% endblock %}
 
 {% block estilos %}
@@ -28,8 +28,9 @@
     <div class="sub">{{ factura.fecha|date:"h:i A" }}</div>
   </td>
   <td style="width:33%;">
-    <div class="et">Medio de pago</div>
+    <div class="et">Método de pago</div>
     <div class="medio">{{ factura.get_medio_pago_display }}</div>
+    {% if copia_etiqueta %}<div class="sub">{{ copia_etiqueta }}</div>{% endif %}
   </td>
   <td class="ult">
     <div class="et">Atendió</div>
@@ -75,10 +76,14 @@
 </table>
 
 <table class="total" style="margin-top:6pt;"><tr>
-  <td>Total pagado<br><span style="font-size:7pt; color:#F3E3FA;">Pesos colombianos</span></td>
+  <td>Total pagado · {{ factura.get_medio_pago_display }}<br><span style="font-size:7pt; color:#F3E3FA;">Pesos colombianos{% if copia_etiqueta %} · {{ copia_etiqueta }}{% endif %}</span></td>
   <td class="monto">${{ factura.total|floatformat:"0g" }}</td>
 </tr></table>
 
-{% if clinica.medios_pago %}<p class="sub" style="margin-top:7pt;">Medios de pago aceptados: {{ clinica.medios_pago }}.</p>{% endif %}
+{% if clinica.medios_pago %}<p class="sub" style="margin-top:7pt;">Métodos de pago aceptados: {{ clinica.medios_pago }}.</p>{% endif %}
+{% if es_copia_veterinaria %}
+<p class="sub" style="margin-top:5pt; text-align:center;">Copia interna para control contable de {{ clinica.nombre }}.</p>
+{% else %}
 <p class="sub" style="margin-top:7pt; text-align:center;">Gracias por confiar en {{ clinica.nombre }}.</p>
+{% endif %}
 {% endblock %}

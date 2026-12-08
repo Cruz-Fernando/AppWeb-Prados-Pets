@@ -63,6 +63,12 @@ class ReposicionForm(forms.Form):
         help_text="Opcional, solo si cambió el costo.",
         widget=forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01'})
     )
+    medio_pago = forms.ChoiceField(
+        choices=[('', 'Selecciona (opcional)')] + list(MovimientoInventario.MEDIOS_PAGO),
+        required=False, label="Método de pago de la compra",
+        help_text="Transferencia, Nequi o Efectivo.",
+        widget=forms.Select(attrs={'class': 'form-select'})
+    )
     observacion = forms.CharField(
         max_length=200, required=False, label="Observación",
         widget=forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ej: Factura 1234 del proveedor'})
@@ -83,6 +89,12 @@ class SalidaManualForm(forms.Form):
     )
     motivo = forms.ChoiceField(
         choices=[('', 'Selecciona el motivo')] + MOTIVOS_SALIDA, label="Motivo",
+        widget=forms.Select(attrs={'class': 'form-select'})
+    )
+    medio_pago = forms.ChoiceField(
+        choices=[('', 'Selecciona el método de pago')] + list(MovimientoInventario.MEDIOS_PAGO),
+        required=False, label="Método de pago",
+        help_text="Para ventas en mostrador: Transferencia, Nequi o Efectivo.",
         widget=forms.Select(attrs={'class': 'form-select'})
     )
     observacion = forms.CharField(

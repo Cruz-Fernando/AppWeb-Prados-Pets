@@ -11,10 +11,17 @@ quemados en el código; si una no está definida, simplemente no se imprime.
     CLINICA_INSTAGRAM="@pradospets"
     CLINICA_WHATSAPP="+57 300 000 0000"      (si es distinto del teléfono)
     CLINICA_HORARIO="Lunes a sábado, 8:00 a. m. – 6:00 p. m."
-    CLINICA_MEDIOS_PAGO="Efectivo, Nequi, Daviplata y transferencia"
+    CLINICA_MEDIOS_PAGO="Transferencia, Nequi y Efectivo"
 """
 
 import os
+
+# Métodos de pago aceptados en toda la clínica (facturación, peluquería, compras y reportes).
+MEDIOS_PAGO = [
+    ("TRANSFERENCIA", "Transferencia"),
+    ("NEQUI", "Nequi"),
+    ("EFECTIVO", "Efectivo"),
+]
 
 # Colores tomados del logo (círculo morado) y del tema de la aplicación.
 COLORES = {
@@ -39,7 +46,7 @@ CLINICA = {
     "instagram": os.environ.get("CLINICA_INSTAGRAM", ""),
     "whatsapp": os.environ.get("CLINICA_WHATSAPP", "") or os.environ.get("CLINICA_TELEFONO", ""),
     "horario": os.environ.get("CLINICA_HORARIO", ""),
-    "medios_pago": os.environ.get("CLINICA_MEDIOS_PAGO", ""),
+    "medios_pago": os.environ.get("CLINICA_MEDIOS_PAGO", "") or "Transferencia, Nequi y Efectivo",
 }
 
 

@@ -57,6 +57,7 @@ def lista_facturas(request):
     g = request.GET
     desde, hasta = _fecha(g.get('desde')), _fecha(g.get('hasta'))
     estado = g.get('estado') if g.get('estado') in dict(Factura.ESTADOS) else ''
+    medio_pago = g.get('medio_pago') if g.get('medio_pago') in dict(Factura.MEDIOS_PAGO) else ''
     q = (g.get('q') or '').strip()
 
     facturas = (Factura.objects.select_related('dueno', 'usuario')
@@ -67,6 +68,8 @@ def lista_facturas(request):
         facturas = facturas.filter(fecha_ref__date__lte=hasta)
     if estado:
         facturas = facturas.filter(estado=estado)
+    if medio_pago:
+        facturas = facturas.filter(medio_pago=medio_pago)
     if q:
         filtro = Q(dueno__nombre_completo__icontains=q) | Q(dueno__telefono__icontains=q)
         if q.lstrip('#').isdigit():
@@ -82,9 +85,10 @@ def lista_facturas(request):
     params.pop('page', None)
     return render(request, 'facturacion/facturas_lista.html', {
         'pagina': pagina, 'facturas': pagina.object_list, 'totales': totales,
-        'filtros': {'desde': desde, 'hasta': hasta, 'estado': estado, 'q': q},
-        'hay_filtros': any([desde, hasta, estado, q]),
-        'estados': Factura.ESTADOS, 'querystring': params.urlencode(),
+        'filtros': {'desde': desde, 'hasta': hasta, 'estado': estado, 'medio_pago': medio_pago, 'q': q},
+        'hay_filtros': any([desde, hasta, estado, medio_pago, q]),
+        'estados': Factura.ESTADOS, 'medios_pago': Factura.MEDIOS_PAGO,
+        'querystring': params.urlencode(),
     })
 
 
@@ -120,10 +124,16 @@ def nueva_factura(request):
 def detalle_factura(request, pk):
     factura = get_object_or_404(Factura.objects.select_related('dueno', 'usuario', 'creada_por', 'anulada_por'),
                                 pk=pk)
+    items = list(factura.items.select_related('cita__mascota', 'cita_peluqueria', 'producto', 'servicio'))
+    medio_sugerido = factura.medio_pago or next(
+        (i.cita_peluqueria.medio_pago for i in items if i.cita_peluqueria_id and i.cita_peluqueria.medio_pago),
+        '',
+    )
     contexto = {
         'factura': factura,
-        'items': factura.items.select_related('cita__mascota', 'cita_peluqueria', 'producto', 'servicio'),
+        'items': items,
         'medios_pago': Factura.MEDIOS_PAGO,
+        'medio_pago_sugerido': medio_sugerido,
         'movimientos_caja': factura.movimientos_caja.order_by('pk'),
     }
     if factura.es_borrador:
@@ -230,12 +240,24 @@ def factura_pdf(request, pk):
         return _al_detalle(factura)
     items = list(factura.items.select_related('cita__mascota', 'cita_peluqueria',
                                               'movimiento__registro_clinico__mascota').order_by('pk'))
+    copia = (request.GET.get('copia') or '').strip().lower()
+    if copia == 'veterinaria':
+        copia_etiqueta = 'Copia veterinaria'
+        sufijo = '_veterinaria'
+    elif copia == 'cliente':
+        copia_etiqueta = 'Copia cliente'
+        sufijo = '_cliente'
+    else:
+        copia_etiqueta = ''
+        sufijo = ''
     return render_pdf(request, 'facturacion/factura_pdf.html', {
         'factura': factura,
         'dueno': factura.dueno,
         'items': items,
         'mascotas': sorted({m for m in (_mascota_de(i) for i in items) if m}),
-    }, f'Factura_{factura.numero:05d}_{slugify(factura.dueno.nombre_completo)}')
+        'copia_etiqueta': copia_etiqueta,
+        'es_copia_veterinaria': copia == 'veterinaria',
+    }, f'Factura_{factura.numero:05d}_{slugify(factura.dueno.nombre_completo)}{sufijo}')
 
 
 def _mascota_de(item):
@@ -273,11 +295,12 @@ def caja(request):
 @solo_caja
 def registrar_gasto(request):
     hoy = timezone.localdate()
-    datos = {'categoria': '', 'monto': '', 'fecha': hoy.isoformat(), 'descripcion': ''}
+    datos = {'categoria': '', 'monto': '', 'medio_pago': 'EFECTIVO', 'fecha': hoy.isoformat(), 'descripcion': ''}
     if request.method == 'POST':
         datos = {k: (request.POST.get(k) or '').strip() for k in datos}
         try:
             gasto = servicios.registrar_gasto(categoria=datos['categoria'], monto=datos['monto'],
+                                              medio_pago=datos['medio_pago'],
                                               fecha=_fecha(datos['fecha']), descripcion=datos['descripcion'],
                                               usuario=request.user)
         except FacturaError as error:
@@ -287,6 +310,7 @@ def registrar_gasto(request):
             return redirect(f"{reverse('facturacion:caja')}?desde={gasto.fecha.replace(day=1).isoformat()}"
                             f"&hasta={max(gasto.fecha, hoy).isoformat()}")
     return render(request, 'facturacion/gasto_form.html', {
-        'datos': datos, 'categorias': MovimientoCaja.CATEGORIAS_GASTO, 'hoy': hoy,
+        'datos': datos, 'categorias': MovimientoCaja.CATEGORIAS_GASTO,
+        'medios_pago': Factura.MEDIOS_PAGO, 'hoy': hoy,
     })
 

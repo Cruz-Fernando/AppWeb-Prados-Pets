@@ -140,6 +140,7 @@ def _guardar_borrador(request, mascota=None):
         'fecha_hora':    request.POST.get('fecha_hora', ''),
         'duracion_min':  request.POST.get('duracion_min', ''),
         'precio':        request.POST.get('precio', ''),
+        'medio_pago':    request.POST.get('medio_pago', 'EFECTIVO'),
         'observaciones': request.POST.get('observaciones', ''),
     }
 
@@ -178,6 +179,7 @@ def panel_peluqueria(request):
         'groomers': groomers,
         'opciones_duracion': OPCIONES_DURACION,
         'servicios': CitaPeluqueria.SERVICIO_CHOICES,
+        'medios_pago': CitaPeluqueria.MEDIOS_PAGO,
         'intervalos_bano': INTERVALOS_BANO,
         'descargar_url': descargar_url,
         'cita_creada': cita_creada,
@@ -279,6 +281,15 @@ def guardar_cita(request):
             mascota,
         )
 
+    # 7b. Método de pago (Transferencia, Nequi o Efectivo; por defecto Efectivo si no se envía)
+    medio_pago = (request.POST.get('medio_pago') or 'EFECTIVO').strip()
+    if medio_pago not in dict(CitaPeluqueria.MEDIOS_PAGO):
+        return _rechazar(
+            request,
+            'Selecciona un método de pago válido (Transferencia, Nequi o Efectivo).',
+            mascota,
+        )
+
     # 8. El groomer no puede tener dos citas que se crucen
     if _groomer_ocupado(groomer, fecha_hora, duracion_min):
         return _rechazar(
@@ -294,7 +305,7 @@ def guardar_cita(request):
         with transaction.atomic():
             cita, movimientos = _crear_cita_con_insumos(request, mascota, servicio, fecha_hora,
                                                         duracion_min, precio, groomer,
-                                                        condicion_pelaje)
+                                                        condicion_pelaje, medio_pago)
     except StockInsuficiente as error:
         return _rechazar(
             request,
@@ -313,7 +324,8 @@ def guardar_cita(request):
 
 
 def _crear_cita_con_insumos(
-    request, mascota, servicio, fecha_hora, duracion_min, precio, groomer, condicion_pelaje
+    request, mascota, servicio, fecha_hora, duracion_min, precio, groomer, condicion_pelaje,
+    medio_pago='EFECTIVO',
 ):
     extra = {}
     intervalo = (request.POST.get('intervalo_recordatorio_dias') or '').strip()
@@ -330,6 +342,7 @@ def _crear_cita_con_insumos(
         fecha_hora=fecha_hora,
         duracion_estimada_min=duracion_min,
         precio=precio,
+        medio_pago=medio_pago,
         observaciones=(request.POST.get('observaciones') or '').strip(),
         groomer=groomer,
     )

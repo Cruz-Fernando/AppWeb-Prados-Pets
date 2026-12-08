@@ -309,6 +309,7 @@ def cobrar(factura, *, medio_pago, descuento='0', usuario=None):
             try:
                 item.movimiento = descontar_stock(
                     item.producto_id, item.cantidad, tipo='SALIDA_VENTA', usuario=usuario,
+                    medio_pago=medio_pago,
                     observacion=f'Factura {numero} · {factura.dueno.nombre_completo}')
             except StockInsuficiente as error:
                 raise FacturaError(f'{error} Ajusta la cantidad o repón el producto antes de cobrar.') from None
@@ -319,9 +320,16 @@ def cobrar(factura, *, medio_pago, descuento='0', usuario=None):
         if isinstance(cita, Cita) and cita.estado == 'programada':
             cita.estado = 'atendida'
             cita.save(update_fields=['estado'])
-        elif isinstance(cita, CitaPeluqueria) and cita.estado == 'Programada':
-            cita.estado = 'Realizada'
-            cita.save()
+        elif isinstance(cita, CitaPeluqueria):
+            cambio = False
+            if cita.estado == 'Programada':
+                cita.estado = 'Realizada'
+                cambio = True
+            if cita.medio_pago != medio_pago:
+                cita.medio_pago = medio_pago
+                cambio = True
+            if cambio:
+                cita.save()
 
     factura.estado = Factura.PAGADA
     factura.fecha = timezone.now()
@@ -332,6 +340,7 @@ def cobrar(factura, *, medio_pago, descuento='0', usuario=None):
     if factura.total > 0:
         MovimientoCaja.objects.create(
             tipo=MovimientoCaja.INGRESO, categoria='FACTURA', monto=factura.total,
+            medio_pago=medio_pago,
             fecha=timezone.localdate(), usuario=usuario, factura=factura,
             descripcion=f'Factura {numero} · {factura.dueno.nombre_completo} · {factura.get_medio_pago_display()}',
         )
@@ -364,6 +373,7 @@ def anular(factura, *, motivo, usuario=None):
     if neto > 0:
         MovimientoCaja.objects.create(
             tipo=MovimientoCaja.EGRESO, categoria='FACTURA', monto=neto, fecha=timezone.localdate(),
+            medio_pago=factura.medio_pago or '',
             usuario=usuario, factura=factura, descripcion=f'Anulación de la factura {numero}: {motivo}'[:255],
         )
 
@@ -380,9 +390,12 @@ def anular(factura, *, motivo, usuario=None):
 # ---------------------------------------------------------------------------
 
 @transaction.atomic
-def registrar_gasto(*, categoria, monto, fecha, descripcion, usuario=None):
+def registrar_gasto(*, categoria, monto, fecha, descripcion, medio_pago='', usuario=None):
     if categoria not in dict(MovimientoCaja.CATEGORIAS_GASTO):
         raise FacturaError('Elige la categoría del gasto.')
+    medio_pago = (medio_pago or '').strip()
+    if medio_pago and medio_pago not in dict(Factura.MEDIOS_PAGO):
+        raise FacturaError('Elige un método de pago válido (Transferencia, Nequi o Efectivo).')
     monto = parsear_monto(monto, 'El monto del gasto')
     if fecha is None:
         raise FacturaError('Indica la fecha del gasto.')
@@ -394,7 +407,8 @@ def registrar_gasto(*, categoria, monto, fecha, descripcion, usuario=None):
     if len(descripcion) > 255:
         raise FacturaError('La descripción no puede superar los 255 caracteres.')
     return MovimientoCaja.objects.create(tipo=MovimientoCaja.EGRESO, categoria=categoria, monto=monto,
-                                         fecha=fecha, descripcion=descripcion, usuario=usuario)
+                                         medio_pago=medio_pago, fecha=fecha, descripcion=descripcion,
+                                         usuario=usuario)
 
 
 def _neto(qs):

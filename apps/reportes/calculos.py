@@ -47,6 +47,12 @@ LINEAS = [
     (ItemFactura.PRODUCTO, "Productos", "producto"),
 ]
 
+MEDIOS_PAGO_REPORTE = [
+    ("TRANSFERENCIA", "Transferencia", "transferencia"),
+    ("NEQUI", "Nequi", "nequi"),
+    ("EFECTIVO", "Efectivo", "efectivo"),
+]
+
 TIPOS_CITA = dict(Cita.TIPO_SERVICIO_CHOICES)
 SERVICIOS_PELUQUERIA = dict(CitaPeluqueria.SERVICIO_CHOICES)
 CATEGORIAS_CAJA = dict(MovimientoCaja.CATEGORIAS)
@@ -191,12 +197,47 @@ def calcular(periodo, ahora=None):
 
     # --- Facturas cobradas -------------------------------------------------
     facturas = list(Factura.objects.filter(estado=Factura.PAGADA, fecha__gte=inicio, fecha__lt=fin)
-                    .values("pk", "fecha", "total", "descuento"))
+                    .values("pk", "fecha", "total", "descuento", "medio_pago"))
     ingresos = sum((f["total"] for f in facturas), CERO)
     descuentos = sum((f["descuento"] for f in facturas), CERO)
+    por_medio_monto = defaultdict(lambda: CERO)
+    por_medio_cant = Counter()
     for f in facturas:
         local = timezone.localtime(f["fecha"])
         tramos[_clave_tramo(periodo, local.date(), local.hour)]["ingresos"] += f["total"]
+        clave_medio = f["medio_pago"] or "OTRO"
+        por_medio_monto[clave_medio] += f["total"]
+        por_medio_cant[clave_medio] += 1
+
+    etiquetas_medios = dict(Factura.MEDIOS_PAGO)
+    medios_pago = []
+    vistos_medios = set()
+    for clave, nombre, css in MEDIOS_PAGO_REPORTE:
+        vistos_medios.add(clave)
+        medios_pago.append({
+            "clave": clave,
+            "nombre": nombre,
+            "css": css,
+            "monto": por_medio_monto[clave],
+            "cantidad": por_medio_cant[clave],
+            "porcentaje": _porcentaje(por_medio_monto[clave], ingresos),
+        })
+    for clave, monto in por_medio_monto.items():
+        if clave not in vistos_medios and (monto > 0 or por_medio_cant[clave] > 0):
+            medios_pago.append({
+                "clave": clave,
+                "nombre": etiquetas_medios.get(clave, clave.title() if clave != "OTRO" else "Otro"),
+                "css": "otro",
+                "monto": monto,
+                "cantidad": por_medio_cant[clave],
+                "porcentaje": _porcentaje(monto, ingresos),
+            })
+    orden_medios = {c: i for i, (c, _, _) in enumerate(MEDIOS_PAGO_REPORTE)}
+    medios_pago.sort(key=lambda m: (-m["monto"], -m["cantidad"], orden_medios.get(m["clave"], 99)))
+    tope_medio = max((m["monto"] for m in medios_pago), default=CERO)
+    for m in medios_pago:
+        m["ancho"] = round(float(m["monto"]) * 100 / float(tope_medio)) if tope_medio else 0
+    medio_pago_top = medios_pago[0] if medios_pago and medios_pago[0]["monto"] > 0 else None
 
     items = list(ItemFactura.objects.filter(factura_id__in=[f["pk"] for f in facturas], vigente=True)
                  .values("tipo", "subtotal", "descripcion", "cita__tipo_servicio",
@@ -356,6 +397,8 @@ def calcular(periodo, ahora=None):
         "ticket_promedio": (ingresos / len(facturas)).quantize(Decimal("1")) if facturas else CERO,
         "descuentos": descuentos,
         "lineas": lineas,
+        "medios_pago": medios_pago,
+        "medio_pago_top": medio_pago_top,
         "mas_vendido": _ranking(por_concepto, 6),
         "caja": caja,
         "consultas": consultas,

@@ -72,7 +72,7 @@ def mensaje_whatsapp(cita, url, precio):
         f"La cita de peluquería de *{mascota}* quedó confirmada:\n"
         f"📅 {cuando}\n"
         f"✂️ {cita.get_servicio_display()}\n"
-        f"💳 Costo total: {precio}\n"
+        f"💳 Costo total: {precio} · Pago: {cita.get_medio_pago_display()}\n"
         f"🔖 Reserva {codigo_reserva(cita)}\n\n"
         f"Aquí puedes ver y descargar tu confirmación:\n{url}\n\n"
         "Si necesitas cambiar la hora, respóndenos por este chat. ¡Te esperamos!"

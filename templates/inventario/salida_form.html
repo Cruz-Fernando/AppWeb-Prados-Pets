@@ -73,6 +73,12 @@
           {{ form.motivo }}
           {% for e in form.motivo.errors %}<span class="inv-error">{{ e }}</span>{% endfor %}
         </div>
+        <div class="inv-campo{% if form.medio_pago.errors %} has-error{% endif %}" id="campo-medio-pago" hidden>
+          <label for="id_medio_pago">Método de pago</label>
+          {{ form.medio_pago }}
+          <span class="inv-ayuda">Transferencia, Nequi o Efectivo.</span>
+          {% for e in form.medio_pago.errors %}<span class="inv-error">{{ e }}</span>{% endfor %}
+        </div>
         <div class="inv-campo inv-campo--full">
           <label for="id_observacion">Observación <span class="inv-ayuda">(opcional)</span></label>
           {{ form.observacion }}
@@ -96,9 +102,17 @@
   const btn = document.getElementById('btn-todo');
   const cantidad = document.getElementById('id_cantidad');
   const motivo = document.getElementById('id_motivo');
+  const campoPago = document.getElementById('campo-medio-pago');
+  function alternarPago() {
+    if (!campoPago || !motivo) return;
+    campoPago.hidden = motivo.value !== 'VENTA';
+  }
+  if (motivo) motivo.addEventListener('change', alternarPago);
+  alternarPago();
   btn.addEventListener('click', function () {
     cantidad.value = btn.dataset.cantidad;
     if (btn.dataset.vencido === 'si' && !motivo.value) motivo.value = 'VENCIMIENTO';
+    alternarPago();
     (motivo.value ? cantidad : motivo).focus();
   });
 }());

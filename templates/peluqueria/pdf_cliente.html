@@ -88,10 +88,10 @@
   </td></tr>
 </table>
 <table class="costo"><tr>
-  <td class="et-costo">Costo total<br><span style="font-size:6.8pt; text-transform:none; letter-spacing:0;">{{ cita.get_servicio_display }} · {{ nombre_mascota }}</span></td>
+  <td class="et-costo">Costo total · {{ cita.get_medio_pago_display }}<br><span style="font-size:6.8pt; text-transform:none; letter-spacing:0;">{{ cita.get_servicio_display }} · {{ nombre_mascota }} · Método de pago: {{ cita.get_medio_pago_display }}</span></td>
   <td class="monto">{{ precio_formateado }}</td>
 </tr></table>
-{% if clinica.medios_pago %}<p class="pago">Medios de pago: {{ clinica.medios_pago }}</p>{% endif %}
+<p class="pago">Método de pago registrado: <b>{{ cita.get_medio_pago_display }}</b>{% if clinica.medios_pago %} · Aceptamos: {{ clinica.medios_pago }}{% endif %}</p>
 
 <!-- Antes de venir -->
 <h2 style="margin-top:7pt;">Antes de venir</h2>

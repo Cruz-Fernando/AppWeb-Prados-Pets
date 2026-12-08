@@ -167,6 +167,28 @@
   </td>
 </tr></table>
 
+<h3>Métodos de pago más recibidos</h3>
+{% if semana.ingresos %}
+{% if semana.medio_pago_top %}
+<p class="nota" style="margin: 0 0 4pt;"><b>Más recibido:</b> {{ semana.medio_pago_top.nombre }} con {{ semana.medio_pago_top.monto|pesos }} en {{ semana.medio_pago_top.cantidad }} cobro{{ semana.medio_pago_top.cantidad|pluralize }} ({{ semana.medio_pago_top.porcentaje }} % del total).</p>
+{% endif %}
+<table class="datos">
+  <thead><tr><th></th><th>Método de pago</th><th class="num">Cobros</th><th></th><th class="num">Recibido</th><th class="num">%</th></tr></thead>
+  <tbody>
+    {% for m in semana.medios_pago %}
+    <tr>
+      <td class="muestra" style="background-color: {% if m.css == 'transferencia' %}#2563eb{% elif m.css == 'nequi' %}#9333ea{% elif m.css == 'efectivo' %}#16a34a{% else %}#64748b{% endif %};">&nbsp;</td>
+      <td><b>{{ m.nombre }}</b>{% if semana.medio_pago_top and m.clave == semana.medio_pago_top.clave %} (N.° 1){% endif %}</td>
+      <td class="num">{{ m.cantidad }}</td>
+      <td style="width:28%;">{% if m.ancho %}<img src="{% static 'img/reportes/barra.png' %}" width="{% widthratio m.ancho 100 95 %}" height="7" alt="">{% endif %}</td>
+      <td class="num">{{ m.monto|pesos }}</td>
+      <td class="num">{{ m.porcentaje }} %</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}<p class="gris">No se recibieron pagos {{ t.este }}.</p>{% endif %}
+
 <!-- Agenda -->
 <h2>Agenda y atenciones</h2>
 <table class="col"><tr>

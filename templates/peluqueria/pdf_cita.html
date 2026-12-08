@@ -1,7 +1,7 @@
 {% extends "agendamiento/pdf_base.html" %}
 {% block titulo %}Peluquería N.° {{ cita.pk|stringformat:"05d" }}{% endblock %}
 {% block eslogan %}Peluquería &amp; Spa{% endblock %}
-{% block tipo_doc %}Comprobante de peluquería{% endblock %}
+{% block tipo_doc %}Recibo de peluquería · Veterinaria{% endblock %}
 {% block numero %}N.° {{ cita.pk|stringformat:"05d" }}{% endblock %}
 
 {% block contenido %}
@@ -24,9 +24,9 @@
 </tr></table>
 
 <table class="servicio"><tr><td>
-  <div class="et">Servicio</div>
+  <div class="et">Servicio y pago</div>
   <div class="nombre">{{ cita.get_servicio_display }}</div>
-  <div class="sub">Groomer: <b>{% if groomer %}{{ groomer.nombre_completo }}{% else %}Por asignar{% endif %}</b> · Tamaño {{ cita.get_tamano_display|lower }}</div>
+  <div class="sub">Groomer: <b>{% if groomer %}{{ groomer.nombre_completo }}{% else %}Por asignar{% endif %}</b> · Tamaño {{ cita.get_tamano_display|lower }} · Método de pago: <b>{{ cita.get_medio_pago_display }}</b></div>
 </td></tr></table>
 
 <table><tr>
@@ -60,9 +60,10 @@
 <div class="nota">{{ cita.observaciones|default:"Sin observaciones adicionales."|linebreaksbr }}</div>
 
 <table class="total" style="margin-top:10pt;"><tr>
-  <td>Total a pagar<br><span style="font-size:7pt; color:#F3E3FA;">Valor del servicio en pesos colombianos</span></td>
+  <td>Total a pagar · {{ cita.get_medio_pago_display }}<br><span style="font-size:7pt; color:#F3E3FA;">Método de pago: {{ cita.get_medio_pago_display }} · Pesos colombianos</span></td>
   <td class="monto">{{ precio_formateado }}</td>
 </tr></table>
+{% if clinica.medios_pago %}<p class="sub" style="margin-top:4pt; text-align:right;">Métodos de pago aceptados: {{ clinica.medios_pago }}.</p>{% endif %}
 
 <h2 style="margin-top:8pt;">Recomendaciones</h2>
 <table class="reco">

@@ -13,6 +13,10 @@
   --g-consulta: #2a78d6;
   --g-peluqueria: #e87ba4;
   --g-producto: #eda100;
+  --g-transferencia: #2563eb;
+  --g-nequi: #9333ea;
+  --g-efectivo: #16a34a;
+  --g-otro: #64748b;
   max-width: 1180px;
 }
 
@@ -20,6 +24,10 @@
   --g-consulta: #3987e5;
   --g-peluqueria: #d55181;
   --g-producto: #c98500;
+  --g-transferencia: #3b82f6;
+  --g-nequi: #a855f7;
+  --g-efectivo: #22c55e;
+  --g-otro: #94a3b8;
 }
 
 /* ---------- Encabezado ---------- */
@@ -493,6 +501,10 @@
 .graf__muestra--consulta { background: var(--g-consulta); }
 .graf__muestra--peluqueria { background: var(--g-peluqueria); }
 .graf__muestra--producto { background: var(--g-producto); }
+.graf__muestra--transferencia { background: var(--g-transferencia); }
+.graf__muestra--nequi { background: var(--g-nequi); }
+.graf__muestra--efectivo { background: var(--g-efectivo); }
+.graf__muestra--otro { background: var(--g-otro); }
 
 .graf__tabla { margin-top: 10px; font-size: 14px; }
 
@@ -563,6 +575,64 @@
 .segmentada__parte--consulta { background: var(--g-consulta); }
 .segmentada__parte--peluqueria { background: var(--g-peluqueria); }
 .segmentada__parte--producto { background: var(--g-producto); color: #0b0b0b; }
+.segmentada__parte--transferencia { background: var(--g-transferencia); }
+.segmentada__parte--nequi { background: var(--g-nequi); }
+.segmentada__parte--efectivo { background: var(--g-efectivo); }
+.segmentada__parte--otro { background: var(--g-otro); }
+
+.pagos-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  margin-bottom: 12px;
+}
+
+.pagos-head .rep-sub { margin-bottom: 0; }
+
+.pagos-destacado {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: var(--velo-2);
+  border: 1px solid var(--border);
+  font-size: 14px;
+  color: var(--text);
+}
+
+.pagos-destacado__et {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--accent);
+}
+
+.pagos-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-gradient);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  vertical-align: middle;
+}
+
+.lineas__sub {
+  margin-left: 8px;
+  font-size: 13px;
+  color: var(--text-dim);
+  font-weight: 500;
+}
+
+.lineas--pagos li.is-top .lineas__nombre {
+  font-weight: 800;
+}
 
 .lineas {
   margin: 0;

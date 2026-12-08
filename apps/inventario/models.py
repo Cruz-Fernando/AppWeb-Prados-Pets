@@ -3,6 +3,8 @@ from django.db import models
 from django.conf import settings
 from django.core.validators import MinValueValidator
 
+from config.marca import MEDIOS_PAGO as MEDIOS_PAGO_CLINICA
+
 
 class CategoriaProducto(models.Model):
     nombre = models.CharField(max_length=100, unique=True)
@@ -191,12 +193,17 @@ class MovimientoInventario(models.Model):
         ('SALIDA_PELUQUERIA', 'Salida por Servicio de Peluquería'),
         ('AJUSTE_MERMA', 'Ajuste / Pérdida / Vencimiento'),
     ]
+    MEDIOS_PAGO = list(MEDIOS_PAGO_CLINICA)
 
     producto = models.ForeignKey(Producto, on_delete=models.CASCADE, related_name='movimientos')
     tipo = models.CharField(max_length=20, choices=TIPO_MOVIMIENTO)
     cantidad = models.PositiveIntegerField()
     precio_unitario_historico = models.DecimalField(max_digits=12, decimal_places=2)
     monto_total = models.DecimalField(max_digits=12, decimal_places=2)
+    medio_pago = models.CharField(
+        max_length=15, choices=MEDIOS_PAGO, blank=True, default='', db_default='',
+        verbose_name="Método de pago",
+    )
     
     usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
     fecha = models.DateTimeField(auto_now_add=True)
@@ -239,8 +246,14 @@ class MovimientoInventario(models.Model):
 
 
 class Venta(models.Model):
+    MEDIOS_PAGO = list(MEDIOS_PAGO_CLINICA)
+
     fecha = models.DateTimeField(auto_now_add=True)
     usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
+    medio_pago = models.CharField(
+        max_length=15, choices=MEDIOS_PAGO, blank=True, default='', db_default='',
+        verbose_name="Método de pago",
+    )
     total = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal('0.00'))
 
     class Meta:

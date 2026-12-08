@@ -31,6 +31,13 @@
       {% for clave, nombre in estados %}<option value="{{ clave }}" {% if filtros.estado == clave %}selected{% endif %}>{{ nombre }}</option>{% endfor %}
     </select>
   </label>
+  <label class="fac-campo-filtro">
+    <span>Método de pago</span>
+    <select name="medio_pago">
+      <option value="">Todos</option>
+      {% for clave, nombre in medios_pago %}<option value="{{ clave }}" {% if filtros.medio_pago == clave %}selected{% endif %}>{{ nombre }}</option>{% endfor %}
+    </select>
+  </label>
   <label class="fac-campo-filtro"><span>Desde</span><input type="date" name="desde" value="{{ filtros.desde|date:'Y-m-d' }}"></label>
   <label class="fac-campo-filtro"><span>Hasta</span><input type="date" name="hasta" value="{{ filtros.hasta|date:'Y-m-d' }}"></label>
   <button type="submit" class="inv-btn">Filtrar</button>
@@ -51,7 +58,7 @@
         <th>Propietario</th>
         <th class="inv-num">Ítems</th>
         <th class="inv-num">Total</th>
-        <th>Medio de pago</th>
+        <th>Método de pago</th>
         <th>Estado</th>
       </tr>
     </thead>

@@ -38,6 +38,12 @@
           <input type="text" inputmode="numeric" id="gasto-monto" name="monto" value="{{ datos.monto }}" placeholder="Ej.: 1.200.000" required>
         </div>
         <div class="inv-campo">
+          <label for="gasto-medio">Método de pago</label>
+          <select id="gasto-medio" name="medio_pago">
+            {% for clave, nombre in medios_pago %}<option value="{{ clave }}" {% if datos.medio_pago == clave %}selected{% endif %}>{{ nombre }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="inv-campo">
           <label for="gasto-fecha">Fecha</label>
           <input type="date" id="gasto-fecha" name="fecha" value="{{ datos.fecha }}" max="{{ hoy|date:'Y-m-d' }}" required>
         </div>

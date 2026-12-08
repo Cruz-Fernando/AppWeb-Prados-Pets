@@ -138,6 +138,14 @@ def _resumen(semana, anterior, variacion, principal, pronostico, sin_movimiento,
         frases.append(f"Lo que más ingresos dejó fue {principal['nombre'].lower()}: "
                       f"{pesos(principal['monto'])}, el {principal['porcentaje']} % de lo facturado.")
 
+    medio_top = semana.get("medio_pago_top")
+    if medio_top:
+        frases.append(
+            f"El método de pago en el que más se recibió fue {medio_top['nombre']}: "
+            f"{pesos(medio_top['monto'])} en {_n(medio_top['cantidad'], 'cobro', 'cobros')} "
+            f"({medio_top['porcentaje']} % del total)."
+        )
+
     caja = semana["caja"]
     if caja["gastos"] or caja["ingresos"]:
         if caja["balance"] >= 0:

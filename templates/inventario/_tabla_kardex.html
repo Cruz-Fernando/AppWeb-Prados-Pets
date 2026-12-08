@@ -32,6 +32,7 @@
         </td>
         <td data-col="tipo">
           <span class="inv-tag{% if not entrada %} inv-tag--bajo{% endif %}">{% if entrada %}Entrada{% else %}Salida{% endif %}</span>
+          {% if mov.medio_pago %}<span class="inv-tag inv-tag--aviso">{{ mov.get_medio_pago_display }}</span>{% endif %}
           <small class="inv-kardex-tipo">{{ mov.get_tipo_display }}{% if mov.devuelto %} · devuelto{% endif %}</small>
         </td>
         <td class="inv-num inv-col-stock"><b class="{% if entrada %}is-entrada{% else %}is-salida{% endif %}">{% if entrada %}+{% else %}−{% endif %}{{ mov.cantidad }}</b></td>

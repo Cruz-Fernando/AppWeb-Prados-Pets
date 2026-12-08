@@ -7,6 +7,7 @@ from django.core.validators import MinValueValidator
 from apps.directorio.avatares_mascotas import avatar_data_uri
 from apps.directorio.models import Mascota
 from apps.usuarios.permissions import filtro_groomers
+from config.marca import MEDIOS_PAGO as MEDIOS_PAGO_CLINICA
 
 # Comisión del groomer sobre el precio del servicio (regla de la rama Abel).
 COMISION_GROOMER_PORCENTAJE = Decimal('0.40')
@@ -31,6 +32,8 @@ class CitaPeluqueria(models.Model):
         ('Cancelada', 'Cancelada'),
     ]
 
+    MEDIOS_PAGO = list(MEDIOS_PAGO_CLINICA)
+
     # Vínculo con la mascota del directorio (null para citas antiguas, que
     # solo guardaban el nombre como texto).
     mascota             = models.ForeignKey(
@@ -47,6 +50,12 @@ class CitaPeluqueria(models.Model):
     duracion_estimada_min = models.IntegerField(default=60)
     # Precio del servicio en pesos colombianos (COP), sin decimales.
     precio              = models.PositiveIntegerField(default=0)
+    medio_pago          = models.CharField(
+        max_length=15,
+        choices=MEDIOS_PAGO,
+        default='EFECTIVO',
+        verbose_name='Método de pago',
+    )
     observaciones       = models.TextField(blank=True, null=True)
     # HU21-fix: groomer responsable de la cita
     groomer             = models.ForeignKey(

@@ -2,7 +2,7 @@
 {% load static reportes_extras %}
 {% block title %}{{ periodo.textos.titulo }} · Prados Pets{% endblock %}
 {% block head_extra %}
-<link rel="stylesheet" href="{% static 'css/reportes.css' %}?v=2.0">
+<link rel="stylesheet" href="{% static 'css/reportes.css' %}?v=2.1">
 <script src="{% static 'js/reportes.js' %}?v=2.0" defer></script>
 {% endblock %}
 {% block body %}
@@ -226,6 +226,45 @@
             <p class="rep-nota">Las comisiones de los groomers solo cuentan aquí si se registraron como gasto en Caja.</p>
           </article>
         </div>
+
+        <article class="tarjeta tarjeta--ancha" id="metodos-pago">
+          <div class="pagos-head">
+            <div>
+              <h3 class="rep-h3">Métodos de pago más recibidos</h3>
+              <p class="rep-sub">Resumen de cobros confirmados por Transferencia, Nequi y Efectivo {{ t.este }}.</p>
+            </div>
+            {% if s.medio_pago_top %}
+            <div class="pagos-destacado">
+              <span class="pagos-destacado__et">Más recibido</span>
+              <strong>{{ s.medio_pago_top.nombre }}</strong>
+              <span>{{ s.medio_pago_top.monto|pesos }} ({{ s.medio_pago_top.porcentaje }} %)</span>
+            </div>
+            {% endif %}
+          </div>
+          {% if s.ingresos %}
+          <div class="segmentada" role="img" aria-label="{% for m in s.medios_pago %}{{ m.nombre }} {{ m.porcentaje }} %{% if not forloop.last %}, {% endif %}{% endfor %}">
+            {% for m in s.medios_pago %}{% if m.monto %}
+            <span class="segmentada__parte segmentada__parte--{{ m.css }}" style="flex-grow: {{ m.porcentaje|default:1 }}" data-tip="{{ m.nombre }}: {{ m.monto|pesos }} en {{ m.cantidad }} cobro{{ m.cantidad|pluralize }} ({{ m.porcentaje }} %)" tabindex="0">{% if m.porcentaje >= 12 %}{{ m.nombre }} {{ m.porcentaje }} %{% endif %}</span>
+            {% endif %}{% endfor %}
+          </div>
+          <ul class="lineas lineas--pagos">
+            {% for m in s.medios_pago %}
+            <li{% if s.medio_pago_top and m.clave == s.medio_pago_top.clave %} class="is-top"{% endif %}>
+              <span class="graf__muestra graf__muestra--{{ m.css }}" aria-hidden="true"></span>
+              <span class="lineas__nombre">
+                {{ m.nombre }}
+                {% if s.medio_pago_top and m.clave == s.medio_pago_top.clave %}<span class="pagos-badge">N.° 1</span>{% endif %}
+                <small class="lineas__sub">{{ m.cantidad }} cobro{{ m.cantidad|pluralize }}</small>
+              </span>
+              <span class="lineas__monto">{{ m.monto|pesos }}</span>
+              <span class="lineas__pct">{{ m.porcentaje }} %</span>
+            </li>
+            {% endfor %}
+          </ul>
+          {% else %}
+          <p class="rep-vacio">No se recibieron pagos {{ t.este }}.</p>
+          {% endif %}
+        </article>
       </section>
 
       <!-- Agenda y atenciones -->

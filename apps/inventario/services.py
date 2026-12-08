@@ -79,7 +79,7 @@ def _cantidad_valida(cantidad):
 
 @transaction.atomic
 def descontar_stock(producto_id, cantidad, *, tipo='SALIDA_CLINICA', usuario=None,
-                    observacion='', registro_clinico=None, cita_peluqueria=None):
+                    observacion='', registro_clinico=None, cita_peluqueria=None, medio_pago=''):
     """Resta unidades del producto y deja el movimiento. Lanza StockInsuficiente."""
     cantidad = _cantidad_valida(cantidad)
     producto = Producto.objects.select_for_update().get(pk=producto_id)
@@ -91,6 +91,7 @@ def descontar_stock(producto_id, cantidad, *, tipo='SALIDA_CLINICA', usuario=Non
     producto.save(update_fields=['stock_actual', 'fecha_actualizacion'])
     return _movimiento(
         producto, tipo, cantidad, producto.precio_venta, usuario, observacion,
+        medio_pago=medio_pago or '',
         registro_clinico=registro_clinico,
         cita_peluqueria=cita_peluqueria,
         consulta_medica_id=registro_clinico.pk if registro_clinico else None,
@@ -137,7 +138,7 @@ MOTIVOS_SALIDA = [
 
 @transaction.atomic
 def registrar_entrada(producto_id, cantidad, *, usuario=None, costo=None, fecha_vencimiento=None,
-                      numero_lote='', nota=''):
+                      numero_lote='', nota='', medio_pago=''):
     """
     Añadir: suma unidades (compra o reposición).
     Si se indica una fecha de vencimiento, pasa a ser la fecha del producto, con
@@ -159,11 +160,14 @@ def registrar_entrada(producto_id, cantidad, *, usuario=None, costo=None, fecha_
     texto = nota or "Reabastecimiento de stock"
     if numero_lote:
         texto += f" · Lote {numero_lote}"
-    return _movimiento(producto, 'ENTRADA_COMPRA', cantidad, producto.precio_compra, usuario, texto)
+    return _movimiento(
+        producto, 'ENTRADA_COMPRA', cantidad, producto.precio_compra, usuario, texto,
+        medio_pago=medio_pago or '',
+    )
 
 
 @transaction.atomic
-def registrar_salida_manual(producto_id, cantidad, *, motivo, usuario=None, nota=''):
+def registrar_salida_manual(producto_id, cantidad, *, motivo, usuario=None, nota='', medio_pago=''):
     """
     Quitar: resta unidades con su motivo (uso interno, vencimiento, daño,
     pérdida, venta...). Aquí sí se puede quitar un producto vencido.
@@ -177,8 +181,11 @@ def registrar_salida_manual(producto_id, cantidad, *, motivo, usuario=None, nota
     producto.save(update_fields=['stock_actual', 'fecha_actualizacion'])
     etiqueta = dict(MOTIVOS_SALIDA).get(motivo, 'Otro motivo')
     tipo = 'SALIDA_VENTA' if motivo == 'VENTA' else 'AJUSTE_MERMA'
-    return _movimiento(producto, tipo, cantidad, _costo(producto), usuario,
-                       f"Salida manual · {etiqueta}" + (f" · {nota}" if nota else ""))
+    return _movimiento(
+        producto, tipo, cantidad, _costo(producto), usuario,
+        f"Salida manual · {etiqueta}" + (f" · {nota}" if nota else ""),
+        medio_pago=(medio_pago or '') if motivo == 'VENTA' else '',
+    )
 
 
 @transaction.atomic

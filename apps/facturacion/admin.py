@@ -37,6 +37,6 @@ class FacturaAdmin(SoloLectura):
 
 @admin.register(MovimientoCaja)
 class MovimientoCajaAdmin(SoloLectura):
-    list_display = ('fecha', 'tipo', 'categoria', 'monto', 'descripcion', 'factura')
-    list_filter = ('tipo', 'categoria')
+    list_display = ('fecha', 'tipo', 'categoria', 'medio_pago', 'monto', 'descripcion', 'factura')
+    list_filter = ('tipo', 'categoria', 'medio_pago')
     search_fields = ('descripcion',)

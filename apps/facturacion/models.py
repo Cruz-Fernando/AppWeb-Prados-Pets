@@ -21,6 +21,8 @@ from django.core.validators import MinValueValidator
 from django.db import models
 from django.db.models import Q, UniqueConstraint
 
+from config.marca import MEDIOS_PAGO as MEDIOS_PAGO_CLINICA
+
 CERO = Decimal('0.00')
 
 
@@ -36,13 +38,7 @@ class Factura(models.Model):
         (PAGADA, 'Pagada'),
         (ANULADA, 'Anulada'),
     ]
-    MEDIOS_PAGO = [
-        ('EFECTIVO', 'Efectivo'),
-        ('NEQUI', 'Nequi'),
-        ('DAVIPLATA', 'Daviplata'),
-        ('TRANSFERENCIA', 'Transferencia bancaria'),
-        ('TARJETA', 'Tarjeta débito o crédito'),
-    ]
+    MEDIOS_PAGO = list(MEDIOS_PAGO_CLINICA)
 
     # Consecutivo: se asigna al cobrar (los borradores no tienen número).
     numero = models.PositiveIntegerField(null=True, blank=True, unique=True, verbose_name='Número')
@@ -50,7 +46,7 @@ class Factura(models.Model):
                               verbose_name='Propietario')
     estado = models.CharField(max_length=10, choices=ESTADOS, default=BORRADOR, db_index=True)
     fecha = models.DateTimeField(null=True, blank=True, verbose_name='Fecha de cobro')
-    medio_pago = models.CharField(max_length=15, choices=MEDIOS_PAGO, blank=True, verbose_name='Medio de pago')
+    medio_pago = models.CharField(max_length=15, choices=MEDIOS_PAGO, blank=True, verbose_name='Método de pago')
 
     subtotal = _dinero()
     descuento = _dinero()
@@ -162,6 +158,9 @@ class MovimientoCaja(models.Model):
     tipo = models.CharField(max_length=7, choices=TIPOS)
     categoria = models.CharField(max_length=20, choices=CATEGORIAS)
     monto = models.DecimalField(max_digits=12, decimal_places=2, validators=[MinValueValidator(Decimal('0.01'))])
+    medio_pago = models.CharField(
+        max_length=15, choices=Factura.MEDIOS_PAGO, blank=True, default='', verbose_name='Método de pago',
+    )
     fecha = models.DateField(db_index=True)
     descripcion = models.CharField(max_length=255)
     usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,

@@ -181,6 +181,7 @@ def registrar_reposicion(request):
                 fecha_vencimiento=datos.get('fecha_vencimiento'),
                 numero_lote=datos.get('numero_lote') or '',
                 nota=datos.get('observacion') or '',
+                medio_pago=datos.get('medio_pago') or '',
             )
             producto.refresh_from_db()
             messages.success(request, f"Se añadieron {datos['cantidad']} unidades a «{producto.nombre}». "
@@ -219,6 +220,7 @@ def registrar_salida(request):
             movimiento = registrar_salida_manual(
                 producto.pk, datos['cantidad'], motivo=datos['motivo'], usuario=request.user,
                 nota=datos.get('observacion') or '',
+                medio_pago=datos.get('medio_pago') or '',
             )
         except StockInsuficiente as error:
             form.add_error('cantidad', str(error))

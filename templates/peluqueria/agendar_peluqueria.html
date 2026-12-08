@@ -44,7 +44,7 @@
         <span class="ag-success__ico">{% include "agendamiento/_icono.html" with nombre="ok" size=22 %}</span>
         <div class="ag-success__text">
           <b>Cita agendada para {{ cita_creada.nombre_mascota }}</b>
-          <span>{{ cita_creada.get_servicio_display }} · {{ cita_creada.fecha_hora|date:"l j \d\e F, H:i" }}{% if cita_creada.groomer %} · {{ cita_creada.groomer.nombre_completo }}{% endif %}. Comisión del groomer (40 %): {{ comision_formateada }}. El comprobante se está descargando.</span>
+          <span>{{ cita_creada.get_servicio_display }} · {{ cita_creada.fecha_hora|date:"l j \d\e F, H:i" }}{% if cita_creada.groomer %} · {{ cita_creada.groomer.nombre_completo }}{% endif %} · Método de pago: {{ cita_creada.get_medio_pago_display }}. Comisión del groomer (40 %): {{ comision_formateada }}. El comprobante se está descargando.</span>
         </div>
         <a href="{{ descargar_url }}" class="btn btn--ghost">{% include "agendamiento/_icono.html" with nombre="descargar" size=16 %} Descargar de nuevo</a>
       </div>
@@ -204,6 +204,21 @@
             <p class="ag-error" id="error-precio" hidden>Ingresa el precio del servicio (debe ser mayor a $0).</p>
           </div>
           <div class="ag-field">
+            <span class="ag-label">Método de pago <span class="ag-req">*</span></span>
+            <div class="ag-choices ag-choices--3" role="radiogroup" aria-label="Método de pago">
+              {% for clave, nombre in medios_pago %}
+              <label class="ag-choice">
+                <input type="radio" name="medio_pago" value="{{ clave }}" data-nombre="{{ nombre }}"{% if clave == 'EFECTIVO' %} checked{% endif %}>
+                <span class="ag-choice__box">
+                  <span class="ag-choice__title">{{ nombre }}
+                    <span class="ag-choice__sub">{% if clave == 'TRANSFERENCIA' %}Cuenta bancaria{% elif clave == 'NEQUI' %}Pago por Nequi{% else %}Pago en caja{% endif %}</span>
+                  </span>
+                </span>
+              </label>
+              {% endfor %}
+            </div>
+          </div>
+          <div class="ag-field">
             <label class="ag-label" for="id_observaciones">Observaciones</label>
             <textarea name="observaciones" id="id_observaciones" rows="3" class="ag-input"
                       placeholder="Alergias, piel sensible, comportamiento, corte preferido…"></textarea>
@@ -233,6 +248,7 @@
           <li><span>Fecha</span><span id="sum_fecha" class="is-empty">Por definir</span></li>
           <li><span>Duración</span><span id="sum_duracion" class="is-empty">Por definir</span></li>
           <li><span>Entrega estimada</span><span id="sum_entrega" class="is-empty">--:--</span></li>
+          <li><span>Método de pago</span><span id="sum_medio_pago">Efectivo</span></li>
         </ul>
 
         <div class="ag-perf"></div>
@@ -279,6 +295,7 @@
   const inPelaje    = document.getElementById('id_condicion_pelaje');
   const inObs       = document.getElementById('id_observaciones');
   const radios      = Array.from(document.querySelectorAll('input[name="servicio"]'));
+  const radiosPago  = Array.from(document.querySelectorAll('input[name="medio_pago"]'));
   // El lapso del recordatorio solo se pide para el baño
   const campoRecordar = document.getElementById('campo-recordar');
   function mostrarRecordar() {
@@ -297,6 +314,7 @@
   const sumFecha   = document.getElementById('sum_fecha');
   const sumDur     = document.getElementById('sum_duracion');
   const sumEntrega = document.getElementById('sum_entrega');
+  const sumPago    = document.getElementById('sum_medio_pago');
   const sumTotal   = document.getElementById('sum_total');
   const sumEstado  = document.getElementById('sum_estado');
   const mbTitulo   = document.getElementById('mb_titulo');
@@ -442,6 +460,7 @@
 
   // ---------- Servicio, groomer, fecha y duración ----------
   radios.forEach(r => r.addEventListener('change', function(){ setValor(sumServ, this.dataset.nombre, false); pintarInsumos(); }));
+  radiosPago.forEach(r => r.addEventListener('change', function(){ if (sumPago) setValor(sumPago, this.dataset.nombre, false); }));
 
   inGroomer.addEventListener('change', function(){
     setValor(sumGroomer, this.value ? this.options[this.selectedIndex].text : 'Por asignar', !this.value);
@@ -585,6 +604,10 @@
     if (b.groomer_id) { inGroomer.value = b.groomer_id; inGroomer.dispatchEvent(new Event('change')); }
     if (b.fecha_hora) { inFechaHora.value = b.fecha_hora; inFechaHora.dispatchEvent(new Event('change')); }
     if (b.precio) { inPrecio.value = String(b.precio); formatearPrecio(); }
+    if (b.medio_pago) {
+      const rp = radiosPago.find(x => x.value === b.medio_pago);
+      if (rp) { rp.checked = true; rp.dispatchEvent(new Event('change')); }
+    }
     if (b.observaciones) { inObs.value = b.observaciones; }
   }
   pintarInsumos();
